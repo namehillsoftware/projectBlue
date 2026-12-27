@@ -63,7 +63,7 @@ class `When setting the rating` {
 
 	@BeforeAll
 	fun act() {
-		val (_, connection) = mut
+		val [_, connection] = mut
 		initialRevision = connection.promiseRevision().toExpiringFuture().get() ?: 0
 		connection
 			.promiseFilePropertyUpdate(

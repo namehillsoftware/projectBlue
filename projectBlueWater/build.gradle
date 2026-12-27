@@ -73,10 +73,10 @@ preBuild.dependsOn(copyDependencyList)
 
 android {
     compileSdk 37
+	compileSdkMinor = 2
 
     defaultConfig {
-        minSdkVersion 23
-        targetSdkVersion 37
+        minSdkVersion 24
 		versionName gitVersionTagProvider.get()
 		base.archivesName = "project-blue-" + gitVersionTagProvider.get()
 	}
@@ -229,6 +229,7 @@ dependencies {
 	implementation libs.reimagined
 	implementation libs.gson
 	implementation libs.kotlinx.coroutines.rx3
+	implementation libs.kotlin.reflect
 	implementation libs.androidx.compose.ui.tooling
 	testCompileOnly libs.junit
 	testImplementation libs.androidx.junit.ktx
