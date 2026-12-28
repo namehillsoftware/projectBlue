@@ -19,7 +19,7 @@ ENV PATH ${ANDROID_HOME}/cmdline-tools/cmdline-tools/bin:${ANDROID_HOME}/tools:$
 
 # set default build arguments
 # Full reference at https://dl.google.com/android/repository/repository2-1.xml
-ARG SDK_VERSION=commandlinetools-linux-12700392_latest.zip
+ARG SDK_VERSION=commandlinetools-linux-17093898_latest.zip
 
 # Download and unpack android SDKs
 RUN curl -sSL https://dl.google.com/android/repository/${SDK_VERSION} -o /tmp/sdk.zip \
@@ -29,19 +29,19 @@ RUN curl -sSL https://dl.google.com/android/repository/${SDK_VERSION} -o /tmp/sd
     && yes | sdkmanager --licenses
 
 # Set these to the same versions as in build.gradle to avoid downloading updated tools
-ARG ANDROID_BUILD_VERSION=36
-ARG ANDROID_BUILD_NEXT_VERSION=37.0
-ARG ANDROID_TOOLS_VERSION=36.0.0
-ARG ANDROID_TOOLS_NEXT_VERSION=37.0.0
+ARG ANDROID_BUILD_VERSION=37.2
+# ARG ANDROID_BUILD_NEXT_VERSION=37.0
+ARG ANDROID_TOOLS_VERSION=37.0.0
+ARG ANDROID_TOOLS_LEGACY_VERSION=36.0.0
 
 COPY projectBlueWater/src/test/resources/robolectric.properties ./
 
 RUN . ./robolectric.properties && (yes | sdkmanager "platform-tools" \
 #        "emulator" \ # keeping just in case it is needed
         "platforms;android-${ANDROID_BUILD_VERSION}" \
-        "platforms;android-${ANDROID_BUILD_NEXT_VERSION}" \
+#         "platforms;android-${ANDROID_BUILD_NEXT_VERSION}" \
         "build-tools;${ANDROID_TOOLS_VERSION}" \
-        "build-tools;${ANDROID_TOOLS_NEXT_VERSION}" \
+        "build-tools;${ANDROID_TOOLS_LEGACY_VERSION}" \
         "build-tools;${sdk}.0.0" \
 #        "add-ons;addon-google_apis-google-23" \ # keeping in case addons are needed
         "extras;android;m2repository")
