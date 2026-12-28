@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModelStoreOwner
 import com.lasthopesoftware.bluewater.client.ActivitySuppliedDependencies
 import com.lasthopesoftware.bluewater.client.browsing.files.list.ReusableFileItemViewModelProvider
 import com.lasthopesoftware.bluewater.client.browsing.files.list.ReusablePlaylistFileItemViewModelProvider
+import com.lasthopesoftware.bluewater.client.browsing.files.properties.FilePropertiesProvider
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.LibraryFilePropertiesDependents
 import com.lasthopesoftware.bluewater.client.browsing.items.playlists.PlaylistsStorage
+import com.lasthopesoftware.bluewater.client.connection.libraries.GuaranteedLibraryConnectionProvider
 import com.lasthopesoftware.bluewater.client.connection.libraries.LibraryConnectionDependents
 import com.lasthopesoftware.bluewater.client.connection.session.ConnectionWatcherViewModel
 import com.lasthopesoftware.bluewater.client.connection.session.initialization.ConnectionStatusViewModel
@@ -68,7 +70,7 @@ class ReusedViewModelRegistry(
 		NowPlayingFilePropertiesViewModel(
 			registerForApplicationMessages,
 			nowPlayingState,
-			freshLibraryFileProperties,
+			FilePropertiesProvider(GuaranteedLibraryConnectionProvider(libraryConnectionProvider)),
 			urlKeyProvider,
 			filePropertiesStorage,
 			connectionAuthenticationChecker,
