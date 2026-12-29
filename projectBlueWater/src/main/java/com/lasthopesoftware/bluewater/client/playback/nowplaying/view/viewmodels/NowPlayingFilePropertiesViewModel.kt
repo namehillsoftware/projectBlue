@@ -36,6 +36,8 @@ import com.lasthopesoftware.promises.extensions.toPromise
 import com.lasthopesoftware.promises.extensions.unitResponse
 import com.lasthopesoftware.resources.strings.GetStringResources
 import com.namehillsoftware.handoff.promises.Promise
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.roundToInt
 
 class NowPlayingFilePropertiesViewModel(
@@ -55,10 +57,9 @@ class NowPlayingFilePropertiesViewModel(
 		private val logger by lazyLogger<NowPlayingFilePropertiesViewModel>()
 	}
 
+	private val activeSongRatingUpdates = AtomicLong()
+	private val cachedPromises = AtomicReference<CachedPromises?>(null)
 	@Volatile
-	private var activeSongRatingUpdates = 0
-	private var cachedPromises: CachedPromises? = null
-	private var controlsShownPromise = Promise.empty<Any?>()
 	private var promisedConnectionChanged: Promise<*> = Promise.empty<Any?>()
 
 	private val onPlaybackStartedSubscription =
@@ -89,7 +90,6 @@ class NowPlayingFilePropertiesViewModel(
 
 	private val onPropertiesChangedSubscription = applicationMessages.registerReceiver(::handleFilePropertyUpdates)
 
-	private val cachedPromiseSync = Any()
 	private val filePositionState = MutableInteractionState(0)
 	private val fileDurationState = MutableInteractionState(Int.MAX_VALUE) // Use max so that position updates will take effect
 	private val isPlayingState = MutableInteractionState(false)
@@ -115,7 +115,7 @@ class NowPlayingFilePropertiesViewModel(
 	val activeLibraryId = activeLibraryIdState.asInteractionState()
 
 	override fun onCleared() {
-		cachedPromises?.close()
+		cachedPromises.getAndSet(null)?.close()
 
 		onTrackPositionChangedSubscription.close()
 		onTrackChangedSubscription.close()
@@ -125,7 +125,6 @@ class NowPlayingFilePropertiesViewModel(
 		onPropertiesChangedSubscription.close()
 
 		promisedConnectionChanged.cancel()
-		controlsShownPromise.cancel()
 	}
 
 	fun initializeViewModel(libraryId: LibraryId): Promise<Unit> {
@@ -145,12 +144,13 @@ class NowPlayingFilePropertiesViewModel(
 	fun updateRating(rating: Float) {
 		if (!isSongRatingEnabledState.value) return
 
-		val libraryId = cachedPromises?.libraryId ?: return
-		val serviceFile = cachedPromises?.serviceFile ?: return
+		val currentCachedPromises = cachedPromises.get() ?: return
+		val libraryId = currentCachedPromises.libraryId
+		val serviceFile = currentCachedPromises.serviceFile
 
 		songRatingState.value = rating
 
-		activeSongRatingUpdates++
+		activeSongRatingUpdates.incrementAndGet()
 		updateFileProperties
 			.promiseFileUpdate(
 				libraryId,
@@ -158,7 +158,7 @@ class NowPlayingFilePropertiesViewModel(
 				NormalizedFileProperties.Rating,
 				rating.roundToInt().toString(),
 				false)
-			.must { _ -> activeSongRatingUpdates = activeSongRatingUpdates.dec().coerceAtLeast(0) }
+			.must { _ -> activeSongRatingUpdates.accumulateAndGet(1) { v, x -> (v - x).coerceAtLeast(0) } }
 			.excuse(::handleIoException)
 	}
 
@@ -175,7 +175,7 @@ class NowPlayingFilePropertiesViewModel(
 							.promiseGuaranteedUrlKey(np.libraryId, positionedFile.serviceFile)
 							.eventually { key ->
 								val filePosition =
-									if (cachedPromises?.key == key) filePositionState.value
+									if (cachedPromises.get()?.key == key) filePositionState.value
 									else filePosition
 
 								setView(np.libraryId, positionedFile.serviceFile, filePosition)
@@ -191,10 +191,7 @@ class NowPlayingFilePropertiesViewModel(
 							}
 					} ?: run {
 						logger.debug("No file is playing")
-						synchronized(cachedPromiseSync) {
-							cachedPromises?.close()
-							cachedPromises = null
-						}
+						cachedPromises.getAndSet(null)?.close()
 						artistState.value = ""
 						titleState.value = stringResources.nothingPlaying
 						filePositionState.value = filePosition.toInt()
@@ -213,7 +210,7 @@ class NowPlayingFilePropertiesViewModel(
 		isSongRatingEnabledState.value = false
 		songRatingState.value = 0F
 
-		activeSongRatingUpdates = 0
+		activeSongRatingUpdates.set(0)
 
 		setTrackProgress(0)
 	}
@@ -224,10 +221,7 @@ class NowPlayingFilePropertiesViewModel(
 
 		val libraryId = activeLibraryId.value ?: return
 
-		synchronized(cachedPromiseSync) {
-			cachedPromises?.close()
-			cachedPromises = null
-		}
+		cachedPromises.getAndSet(null)?.close()
 
 		pollConnections
 			.pollConnection(libraryId)
@@ -256,26 +250,29 @@ class NowPlayingFilePropertiesViewModel(
 		return provideUrlKey
 			.promiseGuaranteedUrlKey(libraryId, serviceFile)
 			.eventually { key ->
-				val currentCachedPromises = synchronized(cachedPromiseSync) {
-					if (cachedPromises?.key == key) return@eventually Unit.toPromise()
+				val existingCachedPromises = cachedPromises.get()
+				val currentCachedPromises = cachedPromises.updateAndGet {
+					if (it?.key == key) return@updateAndGet it
 
-					cachedPromises?.close()
+					it?.close()
 					CachedPromises(
 						key,
 						libraryId,
 						serviceFile,
 						checkAuthentication.promiseIsReadOnly(libraryId),
 						fileProperties.promiseFileProperties(libraryId, serviceFile),
-					).also { cachedPromises = it }
+					)
 				}
+
+				if (existingCachedPromises === currentCachedPromises) return@eventually Unit.toPromise()
 
 				resetView()
 				currentCachedPromises
-					.promisedProperties
-					.eventually { fileProperties ->
-						if (cachedPromises?.key != key) Unit.toPromise()
+					?.promisedProperties
+					?.eventually { fileProperties ->
+						if (cachedPromises.get()?.key != key) Unit.toPromise()
 						else currentCachedPromises.promisedIsReadOnly.then { isReadOnly ->
-							if (cachedPromises?.key == key) {
+							if (cachedPromises.get()?.key == key) {
 								setFileProperties(fileProperties, isReadOnly)
 
 								if (filePositionState.value == 0)
@@ -283,14 +280,15 @@ class NowPlayingFilePropertiesViewModel(
 							}
 						}
 					}
-					.then { _ ->
+					?.then { _ ->
 						sendNowPlayingMessages.sendMessage(NowPlayingMessage.FilePropertiesLoaded)
 					}
+					.keepPromise()
 			}
 	}
 
 	private fun handleFilePropertyUpdates(message: FilePropertiesUpdatedMessage) {
-		val promises = cachedPromises ?: return
+		val promises = cachedPromises.get() ?: return
 
 		val key = message.urlServiceKey
 		if (promises.key == message.urlServiceKey) {
@@ -299,27 +297,27 @@ class NowPlayingFilePropertiesViewModel(
 	}
 
 	private fun updateFileProperties(key: UrlKeyHolder<ServiceFile>, libraryId: LibraryId, serviceFile: ServiceFile) {
-		val currentCachedPromises = synchronized(cachedPromiseSync) {
-			cachedPromises?.close()
+		val currentCachedPromises = cachedPromises.updateAndGet {
+			it?.close()
 			CachedPromises(
 				key,
 				libraryId,
 				serviceFile,
 				checkAuthentication.promiseIsReadOnly(libraryId),
 				fileProperties.promiseFileProperties(libraryId, serviceFile),
-			).also { cachedPromises = it }
+			)
 		}
 
 		currentCachedPromises
-			.promisedProperties
-			.eventually { fileProperties ->
-				if (cachedPromises?.key != key) Unit.toPromise()
+			?.promisedProperties
+			?.eventually { fileProperties ->
+				if (cachedPromises.get()?.key != key) Unit.toPromise()
 				else currentCachedPromises.promisedIsReadOnly.then { isReadOnly ->
-					if (cachedPromises?.key == key)
+					if (cachedPromises.get()?.key == key)
 						setFileProperties(fileProperties, isReadOnly)
 				}
 			}
-			.excuse(::handleException)
+			?.excuse(::handleException)
 	}
 
 	private fun setFileProperties(fileProperties: LookupFileProperties, isReadOnly: Boolean) {
@@ -329,7 +327,7 @@ class NowPlayingFilePropertiesViewModel(
 		val duration = fileProperties.durationInMs ?: Int.MAX_VALUE
 		setTrackDuration(duration)
 
-		if (activeSongRatingUpdates == 0) {
+		if (activeSongRatingUpdates.get() == 0L) {
 			val stringRating = fileProperties.rating?.value
 			val fileRating = stringRating?.toFloatOrNull() ?: 0f
 			songRatingState.value = fileRating
