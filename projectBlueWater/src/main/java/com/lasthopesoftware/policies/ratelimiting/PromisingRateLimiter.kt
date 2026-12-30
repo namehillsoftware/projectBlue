@@ -12,13 +12,27 @@ import kotlin.math.max
 import kotlin.math.min
 
 class PromisingRateLimiter<T>(private val rate: Int): RateLimitPromises<T>, ImmediateAction {
+	init {
+		// Fail fast instead of deadlocking silently: with rate <= 0 nothing can
+		// ever pass the `prev == 0` check, so every promise would hang forever.
+		require(rate > 0) { "rate must be positive, was $rate" }
+	}
+
 	private val availablePromises = AtomicInteger(rate)
 	private val queuedPromises = ConcurrentLinkedQueue<() -> Promise<T>>()
 
 	override fun enqueuePromise(factory: () -> Promise<T>): Promise<T> =
 		object : Promise.Proxy<T>() {
 			init {
-				queuedPromises.offer { factory().also(::proxy) }
+				val self = this
+				queuedPromises.offer {
+					try {
+						factory().also(::proxy)
+					} catch (t: Throwable) {
+						reject(t)
+						self
+					}
+				}
 				doNext()
 			}
 		}
@@ -26,7 +40,15 @@ class PromisingRateLimiter<T>(private val rate: Int): RateLimitPromises<T>, Imme
 	override fun <Progress> enqueueProgressingPromise(factory: () -> ProgressingPromise<Progress, T>): ProgressingPromise<Progress, T> =
 		object : ProgressingPromiseProxy<Progress, T>() {
 			init {
-				queuedPromises.offer { factory().also(::proxy) }
+				val self = this
+				queuedPromises.offer {
+					try {
+						factory().also(::proxy)
+					} catch (t: Throwable) {
+						reject(t)
+						self
+					}
+				}
 				doNext()
 			}
 		}
@@ -46,6 +68,7 @@ class PromisingRateLimiter<T>(private val rate: Int): RateLimitPromises<T>, Imme
 
 			val p = queuedPromises.poll()
 			if (p != null) p().ignore().must(this)
+			// Lost the race to another poller; give the slot back.
 			else makePromiseAvailable()
 		}
 	}

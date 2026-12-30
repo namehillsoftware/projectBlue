@@ -7,6 +7,7 @@ import com.namehillsoftware.handoff.promises.Promise
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
+import java.util.concurrent.ExecutionException
 
 class WhenExecutingOneAtATime {
 
@@ -19,6 +20,7 @@ class WhenExecutingOneAtATime {
 	private val sixthPromise = Promise<Any> { }
 	private val activePromises = ArrayList<Promise<Any>>()
 	private lateinit var thirdResult: Any
+	private var factoryException: Throwable? = null
 
 	@BeforeAll
 	fun before() {
@@ -30,12 +32,19 @@ class WhenExecutingOneAtATime {
 
 		enqueuePromise(firstPromise)
 		enqueuePromise(secondPromise)
+
+		val factoryExceptionPromise = rateLimiter.enqueuePromise { throw Exception("OOOPS") }
 		val futureThirdResult = enqueuePromise(thirdPromise).toExpiringFuture()
 		enqueuePromise(fourthPromise)
 		enqueuePromise(fifthPromise)
 		enqueuePromise(sixthPromise)
 		thirdPromise.resolve()
 		thirdResult = futureThirdResult.get()!!
+		try {
+			factoryExceptionPromise.toExpiringFuture().get()
+		} catch (ee: ExecutionException) {
+			factoryException = ee.cause
+		}
 	}
 
 	@Test
@@ -46,5 +55,10 @@ class WhenExecutingOneAtATime {
 	@Test
 	fun `then the first result is correct`() {
 		assertThat(thirdResult).isEqualTo(expectedResult)
+	}
+
+	@Test
+	fun `then the factory exception is propagated`() {
+		assertThat(factoryException?.message).isEqualTo("OOOPS")
 	}
 }
