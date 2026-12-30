@@ -122,6 +122,7 @@ import com.lasthopesoftware.bluewater.client.playback.nowplaying.view.NowPlaying
 import com.lasthopesoftware.bluewater.client.playback.nowplaying.view.SavePlaylistDialog
 import com.lasthopesoftware.bluewater.client.playback.nowplaying.view.minimumMenuWidth
 import com.lasthopesoftware.bluewater.client.playback.nowplaying.view.playlistControlAlpha
+import com.lasthopesoftware.bluewater.client.playback.nowplaying.view.viewmodels.ReusableNowPlayingDependenciesRegistry
 import com.lasthopesoftware.bluewater.client.settings.LibrarySettingsView
 import com.lasthopesoftware.bluewater.client.settings.PermissionsDependencies
 import com.lasthopesoftware.bluewater.client.stored.library.items.files.view.DownloadsView
@@ -832,23 +833,37 @@ fun ResponsiveApplication(
 		)
 	}
 
-	val libraryConnectionDependencies = remember(routedNavigationDependencies) {
-		RateLimitedFilePropertiesDependencies(
-			RateLimitingExecutionPolicy(1),
-			RetryingLibraryConnectionRegistry(
-                LibraryConnectionRegistry(routedNavigationDependencies),
-			),
+	val retryingLibraryConnectionDependencies = remember(routedNavigationDependencies) {
+		RetryingLibraryConnectionRegistry(
+			LibraryConnectionRegistry(routedNavigationDependencies),
 		)
 	}
 
 	val viewModelStoreOwner = LocalViewModelStoreOwner.current ?: return
-	val reusedViewModelDependencies = remember(routedNavigationDependencies, libraryConnectionDependencies) {
-		ReusedViewModelRegistry(
+	val nowPlayingViewDependencies = remember(routedNavigationDependencies, retryingLibraryConnectionDependencies, activitySuppliedDependencies, viewModelStoreOwner) {
+		ReusableNowPlayingDependenciesRegistry(
 			routedNavigationDependencies,
 			activitySuppliedDependencies,
-			libraryConnectionDependencies,
-			LibraryFilePropertiesDependentsRegistry(routedNavigationDependencies, libraryConnectionDependencies),
-			viewModelStoreOwner
+			retryingLibraryConnectionDependencies,
+			LibraryFilePropertiesDependentsRegistry(routedNavigationDependencies, retryingLibraryConnectionDependencies),
+			viewModelStoreOwner,
+		)
+	}
+
+	val rateLimitedLibraryConnectionDependencies = remember(retryingLibraryConnectionDependencies) {
+		RateLimitedFilePropertiesDependencies(
+			RateLimitingExecutionPolicy(1),
+			retryingLibraryConnectionDependencies,
+		)
+	}
+
+	val reusedViewModelDependencies = remember(routedNavigationDependencies, rateLimitedLibraryConnectionDependencies, viewModelStoreOwner, nowPlayingViewDependencies) {
+		ReusedViewModelRegistry(
+			routedNavigationDependencies,
+			rateLimitedLibraryConnectionDependencies,
+			LibraryFilePropertiesDependentsRegistry(routedNavigationDependencies, rateLimitedLibraryConnectionDependencies),
+			viewModelStoreOwner,
+			nowPlayingViewDependencies,
 		)
 	}
 

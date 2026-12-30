@@ -1,0 +1,13 @@
+package com.lasthopesoftware.bluewater.client.playback.nowplaying.view.viewmodels
+
+import com.lasthopesoftware.bluewater.client.playback.nowplaying.view.NowPlayingMessage
+import com.lasthopesoftware.bluewater.client.playback.nowplaying.view.viewmodels.playlist.NowPlayingPlaylistViewModel
+import com.lasthopesoftware.bluewater.shared.android.messages.ViewModelMessageBus
+
+interface ReusableNowPlayingViewDependencies {
+	val nowPlayingViewModelMessageBus: ViewModelMessageBus<NowPlayingMessage>
+	val nowPlayingScreenViewModel: NowPlayingScreenViewModel
+	val nowPlayingFilePropertiesViewModel: NowPlayingFilePropertiesViewModel
+	val nowPlayingCoverArtViewModel: NowPlayingCoverArtViewModel
+	val nowPlayingPlaylistViewModel: NowPlayingPlaylistViewModel
+}
