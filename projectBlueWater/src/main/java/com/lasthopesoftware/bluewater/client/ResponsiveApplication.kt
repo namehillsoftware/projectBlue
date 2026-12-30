@@ -864,6 +864,7 @@ fun ResponsiveApplication(
 			LibraryFilePropertiesDependentsRegistry(routedNavigationDependencies, rateLimitedLibraryConnectionDependencies),
 			viewModelStoreOwner,
 			nowPlayingViewDependencies,
+			connectionStatusViewModel,
 		)
 	}
 

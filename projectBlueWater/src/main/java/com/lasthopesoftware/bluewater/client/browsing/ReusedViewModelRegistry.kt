@@ -7,7 +7,6 @@ import com.lasthopesoftware.bluewater.client.browsing.files.properties.LibraryFi
 import com.lasthopesoftware.bluewater.client.connection.libraries.LibraryConnectionDependents
 import com.lasthopesoftware.bluewater.client.connection.session.ConnectionWatcherViewModel
 import com.lasthopesoftware.bluewater.client.connection.session.initialization.ConnectionStatusViewModel
-import com.lasthopesoftware.bluewater.client.connection.session.initialization.DramaticConnectionInitializationController
 import com.lasthopesoftware.bluewater.client.playback.nowplaying.view.viewmodels.ReusableNowPlayingViewDependencies
 import com.lasthopesoftware.bluewater.shared.android.viewmodels.buildViewModelLazily
 
@@ -16,7 +15,8 @@ class ReusedViewModelRegistry(
 	libraryConnectionDependents: LibraryConnectionDependents,
 	libraryFilePropertiesDependents: LibraryFilePropertiesDependents,
     viewModelStoreOwner: ViewModelStoreOwner,
-	nowPlayingViewDependencies: ReusableNowPlayingViewDependencies
+	nowPlayingViewDependencies: ReusableNowPlayingViewDependencies,
+	override val connectionStatusViewModel: ConnectionStatusViewModel,
 ) :
 	ReusedViewModelDependencies,
 	EntryDependencies by entryDependencies,
@@ -39,16 +39,6 @@ class ReusedViewModelRegistry(
 			libraryFilePropertiesProvider,
 			urlKeyProvider,
 			stringResources,
-			registerForApplicationMessages,
-		)
-	}
-
-	override val connectionStatusViewModel by viewModelStoreOwner.buildViewModelLazily {
-		ConnectionStatusViewModel(
-			stringResources,
-			DramaticConnectionInitializationController(
-				connectionSessions,
-			),
 			registerForApplicationMessages,
 		)
 	}
