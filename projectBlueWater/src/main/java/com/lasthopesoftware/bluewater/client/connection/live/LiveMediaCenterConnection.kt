@@ -52,13 +52,13 @@ import com.namehillsoftware.handoff.promises.propagation.CancellationProxy
 import com.namehillsoftware.handoff.promises.queued.cancellation.CancellableMessageWriter
 import com.namehillsoftware.handoff.promises.response.ImmediateResponse
 import com.namehillsoftware.handoff.promises.response.PromisedResponse
-import org.jsoup.Jsoup
-import org.jsoup.nodes.Document
-import org.jsoup.parser.Parser
 import java.io.IOException
 import java.net.URL
 import java.util.concurrent.CancellationException
 import kotlin.math.pow
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
+import org.jsoup.parser.Parser
 
 class LiveMediaCenterConnection(
 	private val mediaCenterConnectionDetails: MediaCenterConnectionDetails,
@@ -136,13 +136,21 @@ class LiveMediaCenterConnection(
 	override fun promiseFileProperties(serviceFile: ServiceFile): Promise<LookupFileProperties> =
 		FilePropertiesPromise(serviceFile)
 
-	override fun promiseFilePropertyUpdate(serviceFile: ServiceFile, property: String, value: String, isFormatted: Boolean): Promise<Unit> =
-		promiseResponse("File/SetInfo", "File=${serviceFile.key}", "Field=$property", "Value=$value", "formatted=" + if (isFormatted) "1" else "0")
+	override fun promiseFilePropertyUpdate(serviceFile: ServiceFile, property: String, value: String, isFormatted: Boolean): Promise<Boolean> {
+		return promiseResponse(
+			"File/SetInfo",
+			"File=${serviceFile.key}",
+			"Field=$property",
+			"Value=$value",
+			"formatted=" + if (isFormatted) "1" else "0",
+		)
 			.cancelBackEventually { response ->
 				response.thenUse {
 					logger.info("api/v1/File/SetInfo responded with a response code of {}.", it.code)
+					it.code in 200..299
 				}
 			}
+	}
 
 	override fun promiseItems(itemId: KeyedIdentifier?): Promise<List<IItem>> = when (itemId) {
 		is ItemId -> ItemListPromise(itemId)

@@ -17,10 +17,12 @@ import com.lasthopesoftware.bluewater.LoggingApplicationNavigation
 import com.lasthopesoftware.bluewater.android.intents.safelyGetParcelableExtra
 import com.lasthopesoftware.bluewater.android.ui.ProjectBlueComposableApplication
 import com.lasthopesoftware.bluewater.client.browsing.files.ServiceFile
+import com.lasthopesoftware.bluewater.client.browsing.files.properties.InMemoryStoredFilePropertyDependencies
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.LibraryFilePropertiesDependentsRegistry
 import com.lasthopesoftware.bluewater.client.browsing.items.list.ConnectionLostView
 import com.lasthopesoftware.bluewater.client.browsing.library.repository.LibraryId
 import com.lasthopesoftware.bluewater.client.connection.ConnectionLostExceptionFilter
+import com.lasthopesoftware.bluewater.client.connection.libraries.CachingLibraryConnectionRegistry
 import com.lasthopesoftware.bluewater.client.connection.libraries.LibraryConnectionRegistry
 import com.lasthopesoftware.bluewater.client.connection.session.initialization.ConnectionStatusViewModel
 import com.lasthopesoftware.bluewater.client.connection.session.initialization.ConnectionUpdatesView
@@ -46,7 +48,16 @@ import java.io.IOException
 	private val localApplicationDependencies by lazy { applicationDependencies }
 
 	private val libraryConnectedDependencies by lazy {
-		LibraryConnectionRegistry(localApplicationDependencies)
+		val registry = LibraryConnectionRegistry(localApplicationDependencies)
+		CachingLibraryConnectionRegistry(
+			localApplicationDependencies,
+			registry,
+			InMemoryStoredFilePropertyDependencies(
+				registry,
+				localApplicationDependencies,
+				registry
+			)
+		)
 	}
 
 	private val libraryFilePropertiesDependents by lazy {

@@ -15,3 +15,13 @@ indent_style = tab
 trim_trailing_whitespace = true
 indent_size = tab
 max_line_length = 120
+
+# Trailing Commas: Highly Recommended for Clean Diffs and Reordering! 👍
+# Set to 'true' to allow/encourage trailing commas in declarations and call sites.
+# If you *really* want to remove them, set these to 'false'.
+ij_kotlin_allow_trailing_comma = true
+ij_kotlin_allow_trailing_comma_on_call_site = true
+
+# Import Order: Keep your imports tidy and consistent 📦
+# Prioritizes Android/AndroidX, then common, then Java/Kotlin built-ins.
+ij_kotlin_imports_layout=*,android.,androidx.,com.,org.,java.,kotlin.,^

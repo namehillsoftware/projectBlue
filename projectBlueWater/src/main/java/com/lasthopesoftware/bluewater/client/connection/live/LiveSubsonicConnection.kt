@@ -54,12 +54,12 @@ import com.namehillsoftware.handoff.promises.Promise
 import com.namehillsoftware.handoff.promises.queued.cancellation.CancellableMessageWriter
 import com.namehillsoftware.handoff.promises.response.ImmediateResponse
 import com.namehillsoftware.handoff.promises.response.PromisedResponse
-import org.joda.time.DateTime
-import org.joda.time.Days
 import java.io.IOException
 import java.net.URL
 import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicInteger
+import org.joda.time.DateTime
+import org.joda.time.Days
 
 class LiveSubsonicConnection(
 	private val subsonicConnectionDetails: SubsonicConnectionDetails,
@@ -169,11 +169,12 @@ class LiveSubsonicConnection(
 		property: String,
 		value: String,
 		isFormatted: Boolean
-	): Promise<Unit> {
+	): Promise<Boolean> {
 		if (property != NormalizedFileProperties.Rating) throw IllegalArgumentException(property)
 		return promiseSubsonicResponse<Response>("setRating", "id=${serviceFile.key}", "rating=$value")
 			.cancelBackThen { _, _ ->
 				localRevision.incrementAndGet()
+				true
 			}
 	}
 

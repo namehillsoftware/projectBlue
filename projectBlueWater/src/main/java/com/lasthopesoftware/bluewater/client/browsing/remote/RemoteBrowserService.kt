@@ -7,11 +7,13 @@ import com.lasthopesoftware.bluewater.ApplicationDependenciesContainer.applicati
 import com.lasthopesoftware.bluewater.R
 import com.lasthopesoftware.bluewater.android.services.promiseBoundService
 import com.lasthopesoftware.bluewater.client.browsing.files.ServiceFile
+import com.lasthopesoftware.bluewater.client.browsing.files.properties.InMemoryStoredFilePropertyDependencies
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.LibraryFilePropertiesDependentsRegistry
+import com.lasthopesoftware.bluewater.client.browsing.files.properties.RateLimitedFilePropertiesDependencies
 import com.lasthopesoftware.bluewater.client.browsing.items.ItemId
 import com.lasthopesoftware.bluewater.client.browsing.items.playlists.PlaylistId
 import com.lasthopesoftware.bluewater.client.connection.libraries.LibraryConnectionRegistry
-import com.lasthopesoftware.bluewater.client.connection.libraries.RateLimitedFilePropertiesDependencies
+import com.lasthopesoftware.bluewater.client.connection.libraries.OverriddenFilePropertiesLibraryConnectionRegistry
 import com.lasthopesoftware.bluewater.shared.MagicPropertyBuilder
 import com.lasthopesoftware.bluewater.shared.android.MediaSession.MediaSessionService
 import com.lasthopesoftware.bluewater.shared.cls
@@ -53,9 +55,18 @@ class RemoteBrowserService : MediaBrowserServiceCompat() {
 	private val selectedLibraryIdProvider by lazy { applicationDependencies.selectedLibraryIdProvider }
 
 	private val libraryConnectionDependencies by lazy {
-		RateLimitedFilePropertiesDependencies(
-            RateLimitingExecutionPolicy(max(Runtime.getRuntime().availableProcessors() - 1, 1)),
-            LibraryConnectionRegistry(applicationDependencies),
+		val registry = LibraryConnectionRegistry(applicationDependencies)
+		OverriddenFilePropertiesLibraryConnectionRegistry(
+			registry,
+			RateLimitedFilePropertiesDependencies(
+				RateLimitingExecutionPolicy(max(Runtime.getRuntime().availableProcessors() - 1, 1)),
+				registry,
+				InMemoryStoredFilePropertyDependencies(
+					registry,
+					applicationDependencies,
+					registry,
+				)
+			)
 		)
 	}
 

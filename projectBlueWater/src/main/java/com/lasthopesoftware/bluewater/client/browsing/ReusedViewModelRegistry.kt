@@ -13,7 +13,7 @@ class ReusedViewModelRegistry(
     entryDependencies: EntryDependencies,
 	libraryConnectionDependents: LibraryConnectionDependents,
 	libraryFilePropertiesDependents: LibraryFilePropertiesDependents,
-    viewModelStoreOwner: ViewModelStoreOwner,
+	viewModelStoreOwner: ViewModelStoreOwner,
 	nowPlayingViewDependencies: ReusableNowPlayingViewDependencies,
 	connectionSessionViewModelRegistry: ConnectionManagementViewModelDependencies,
 ) :

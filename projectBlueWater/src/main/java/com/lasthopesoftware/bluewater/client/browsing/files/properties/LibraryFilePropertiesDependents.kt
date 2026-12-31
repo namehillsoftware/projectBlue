@@ -3,7 +3,6 @@ package com.lasthopesoftware.bluewater.client.browsing.files.properties
 import com.lasthopesoftware.bluewater.ApplicationDependencies
 import com.lasthopesoftware.bluewater.client.browsing.files.image.CachedImageProvider
 import com.lasthopesoftware.bluewater.client.browsing.files.image.ScaledImageProvider
-import com.lasthopesoftware.bluewater.client.connection.libraries.LibraryConnectionDependents
 import com.lasthopesoftware.bluewater.shared.images.bytes.GetImageBytes
 import com.lasthopesoftware.bluewater.shared.images.bytes.RemoteImageAccess
 import com.lasthopesoftware.bluewater.shared.images.bytes.cache.DiskCacheImageAccess
@@ -17,10 +16,10 @@ interface LibraryFilePropertiesDependents {
 
 class LibraryFilePropertiesDependentsRegistry(
 	application: ApplicationDependencies,
-	libraryConnectionDependents: LibraryConnectionDependents,
+	libraryFilePropertiesDependencies: LibraryFilePropertiesDependencies,
 ) : LibraryFilePropertiesDependents {
 
-	override val imageCacheKeyLookup by lazy { ImageCacheKeyLookup(libraryConnectionDependents.libraryFilePropertiesProvider) }
+	override val imageCacheKeyLookup by lazy { ImageCacheKeyLookup(libraryFilePropertiesDependencies.libraryFilePropertiesProvider) }
 
 	override val imageBytesProvider by lazy {
 		val scaledSourceImageProvider = ScaledImageProvider(

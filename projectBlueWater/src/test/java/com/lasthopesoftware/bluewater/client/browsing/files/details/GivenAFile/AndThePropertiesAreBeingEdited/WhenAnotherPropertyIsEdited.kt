@@ -15,10 +15,10 @@ import com.lasthopesoftware.resources.RecordingApplicationMessageBus
 import com.namehillsoftware.handoff.promises.Promise
 import io.mockk.every
 import io.mockk.mockk
+import java.net.URL
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
-import java.net.URL
 
 class WhenAnotherPropertyIsEdited {
 	companion object {
@@ -68,7 +68,7 @@ class WhenAnotherPropertyIsEdited {
 					)
 				} answers {
 					persistedValue = arg(2)
-					Unit.toPromise()
+					true.toPromise()
 				}
 			},
 			mockk {

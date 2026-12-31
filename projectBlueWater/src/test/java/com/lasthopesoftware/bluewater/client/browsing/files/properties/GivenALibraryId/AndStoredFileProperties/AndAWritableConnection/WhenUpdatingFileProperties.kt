@@ -6,6 +6,7 @@ import com.lasthopesoftware.bluewater.client.browsing.files.properties.FakeFileP
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.MappedFilePropertiesLookup
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.OpenFilePropertiesContainer
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.repository.FilePropertiesContainer
+import com.lasthopesoftware.bluewater.client.browsing.files.properties.storage.CachedFilePropertyStorage
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.storage.FilePropertiesUpdatedMessage
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.storage.FilePropertyStorage
 import com.lasthopesoftware.bluewater.client.browsing.library.repository.LibraryId
@@ -19,10 +20,10 @@ import com.lasthopesoftware.resources.RecordingApplicationMessageBus
 import com.namehillsoftware.handoff.promises.Promise
 import io.mockk.every
 import io.mockk.mockk
+import java.net.URL
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
-import java.net.URL
 
 class WhenUpdatingFileProperties {
 
@@ -56,40 +57,42 @@ class WhenUpdatingFileProperties {
 			}
 		}
 
-        val filePropertiesStorage = FilePropertyStorage(
-			mockk {
-				every { promiseLibraryConnection(LibraryId(libraryId)) } returns Promise(
-					mockk<LiveServerConnection> {
-						every { dataAccess } returns mockk<RemoteLibraryAccess> {
-							every {
-								promiseFilePropertyUpdate(
-									ServiceFile(serviceFileId),
-									any(),
-									any(),
-									false
-								)
-							} answers {
-								isFilePropertiesUpdated = true
-								properties[secondArg()] = thirdArg()
-								Unit.toPromise()
+        val filePropertiesStorage = CachedFilePropertyStorage(
+			FilePropertyStorage(
+				mockk {
+					every { promiseLibraryConnection(LibraryId(libraryId)) } returns Promise(
+						mockk<LiveServerConnection> {
+							every { dataAccess } returns mockk<RemoteLibraryAccess> {
+								every {
+									promiseFilePropertyUpdate(
+										ServiceFile(serviceFileId),
+										any(),
+										any(),
+										false
+									)
+								} answers {
+									isFilePropertiesUpdated = true
+									properties[secondArg()] = thirdArg()
+									true.toPromise()
+								}
 							}
 						}
-					}
-				)
-			},
+					)
+				},
+				mockk {
+					every { promiseIsReadOnly(LibraryId(libraryId)) } returns false.toPromise()
+				},
+			),
 			mockk {
 				every { promiseUrlKey(LibraryId(libraryId), ServiceFile(serviceFileId)) } returns Promise(
 					UrlKeyHolder(URL("http://test:80/MCWS/v1/"), ServiceFile(serviceFileId))
 				)
 			},
 			mockk {
-				every { promiseIsReadOnly(LibraryId(libraryId)) } returns false.toPromise()
-			},
-			mockk {
 				every { promiseRevision(LibraryId(libraryId)) } returns deferredRevisionPromise
 			},
 			filePropertiesContainer,
-			recordingApplicationMessageBus
+			recordingApplicationMessageBus,
 		)
 
 		Triple(filePropertiesContainer, recordingApplicationMessageBus, filePropertiesStorage)
@@ -100,7 +103,7 @@ class WhenUpdatingFileProperties {
 
 	@BeforeAll
 	fun act() {
-		val (_, _, storage) = services
+		val [_, _, storage] = services
 		storage
 			.promiseFileUpdate(
 				LibraryId(libraryId),

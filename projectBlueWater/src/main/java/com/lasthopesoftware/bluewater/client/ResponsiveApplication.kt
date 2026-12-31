@@ -76,7 +76,9 @@ import com.lasthopesoftware.bluewater.client.browsing.ScopedViewModelDependencie
 import com.lasthopesoftware.bluewater.client.browsing.ScopedViewModelRegistry
 import com.lasthopesoftware.bluewater.client.browsing.files.details.FileDetailsView
 import com.lasthopesoftware.bluewater.client.browsing.files.list.search.SearchFilesView
+import com.lasthopesoftware.bluewater.client.browsing.files.properties.InMemoryStoredFilePropertyDependencies
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.LibraryFilePropertiesDependentsRegistry
+import com.lasthopesoftware.bluewater.client.browsing.files.properties.RateLimitedFilePropertiesDependencies
 import com.lasthopesoftware.bluewater.client.browsing.items.LocalItem
 import com.lasthopesoftware.bluewater.client.browsing.items.StoredLocalItem
 import com.lasthopesoftware.bluewater.client.browsing.items.list.ConnectionLostView
@@ -108,8 +110,9 @@ import com.lasthopesoftware.bluewater.client.browsing.navigation.SearchedFileDet
 import com.lasthopesoftware.bluewater.client.browsing.navigation.StoredItemsScreen
 import com.lasthopesoftware.bluewater.client.browsing.registerBackNav
 import com.lasthopesoftware.bluewater.client.connection.ConnectionLostExceptionFilter
+import com.lasthopesoftware.bluewater.client.connection.libraries.CachingLibraryConnectionRegistry
 import com.lasthopesoftware.bluewater.client.connection.libraries.LibraryConnectionRegistry
-import com.lasthopesoftware.bluewater.client.connection.libraries.RateLimitedFilePropertiesDependencies
+import com.lasthopesoftware.bluewater.client.connection.libraries.OverriddenFilePropertiesLibraryConnectionRegistry
 import com.lasthopesoftware.bluewater.client.connection.libraries.RetryingLibraryConnectionRegistry
 import com.lasthopesoftware.bluewater.client.connection.session.ConnectionManagementViewModelRegistry
 import com.lasthopesoftware.bluewater.client.connection.session.initialization.ConnectionUpdatesView
@@ -137,9 +140,9 @@ import com.namehillsoftware.handoff.promises.Promise
 import dev.olshevski.navigation.reimagined.NavController
 import dev.olshevski.navigation.reimagined.NavHost
 import dev.olshevski.navigation.reimagined.rememberNavController
+import java.io.IOException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
-import java.io.IOException
 
 enum class ResponsiveState { Split, Browser, NowPlaying, Playlist }
 
@@ -813,6 +816,30 @@ fun ResponsiveApplication(
 	}
 
 	val viewModelStoreOwner = LocalViewModelStoreOwner.current ?: return
+	val nowPlayingViewDependencies = remember(entryDependencies, activitySuppliedDependencies, viewModelStoreOwner) {
+		// Now Playing display connections don't need to be routed through `ConnectionStatusViewModel`
+		val libraryConnectionRegistry = LibraryConnectionRegistry(entryDependencies)
+		val retryingLibraryConnectionDependencies = RetryingLibraryConnectionRegistry(
+			CachingLibraryConnectionRegistry(
+				entryDependencies,
+				libraryConnectionRegistry,
+				InMemoryStoredFilePropertyDependencies(
+					libraryConnectionRegistry,
+					entryDependencies,
+					libraryConnectionRegistry,
+				),
+			),
+		)
+		ReusableNowPlayingDependenciesRegistry(
+			entryDependencies,
+			activitySuppliedDependencies,
+			retryingLibraryConnectionDependencies,
+			retryingLibraryConnectionDependencies,
+			LibraryFilePropertiesDependentsRegistry(entryDependencies, retryingLibraryConnectionDependencies),
+			viewModelStoreOwner,
+		)
+	}
+
 	val connectionSessionViewModels = remember(entryDependencies, viewModelStoreOwner) {
 		ConnectionManagementViewModelRegistry(
 			entryDependencies,
@@ -831,33 +858,41 @@ fun ResponsiveApplication(
 	}
 
 	val retryingLibraryConnectionDependencies = remember(routedNavigationDependencies) {
+		val libraryConnectionRegistry = LibraryConnectionRegistry(routedNavigationDependencies)
 		RetryingLibraryConnectionRegistry(
-			LibraryConnectionRegistry(routedNavigationDependencies),
+			CachingLibraryConnectionRegistry(
+				routedNavigationDependencies,
+				libraryConnectionRegistry,
+				InMemoryStoredFilePropertyDependencies(
+					libraryConnectionRegistry,
+					routedNavigationDependencies,
+					libraryConnectionRegistry,
+				),
+			)
 		)
 	}
 
-	val nowPlayingViewDependencies = remember(routedNavigationDependencies, retryingLibraryConnectionDependencies, activitySuppliedDependencies, viewModelStoreOwner) {
-		ReusableNowPlayingDependenciesRegistry(
-			routedNavigationDependencies,
-			activitySuppliedDependencies,
+	val rateLimitedFilePropertiesDependencies = remember(retryingLibraryConnectionDependencies) {
+		OverriddenFilePropertiesLibraryConnectionRegistry(
 			retryingLibraryConnectionDependencies,
-			LibraryFilePropertiesDependentsRegistry(routedNavigationDependencies, retryingLibraryConnectionDependencies),
-			viewModelStoreOwner,
+			RateLimitedFilePropertiesDependencies(
+				RateLimitingExecutionPolicy(1),
+				retryingLibraryConnectionDependencies,
+				retryingLibraryConnectionDependencies,
+			),
 		)
 	}
 
-	val rateLimitedLibraryConnectionDependencies = remember(retryingLibraryConnectionDependencies) {
-		RateLimitedFilePropertiesDependencies(
-			RateLimitingExecutionPolicy(1),
+	val reusedViewModelDependencies = remember(routedNavigationDependencies, rateLimitedFilePropertiesDependencies, viewModelStoreOwner, nowPlayingViewDependencies) {
+		val rateLimitedLibraryConnectionDependencies = OverriddenFilePropertiesLibraryConnectionRegistry(
 			retryingLibraryConnectionDependencies,
+			rateLimitedFilePropertiesDependencies,
 		)
-	}
 
-	val reusedViewModelDependencies = remember(routedNavigationDependencies, rateLimitedLibraryConnectionDependencies, viewModelStoreOwner, nowPlayingViewDependencies) {
 		ReusedViewModelRegistry(
 			routedNavigationDependencies,
 			rateLimitedLibraryConnectionDependencies,
-			LibraryFilePropertiesDependentsRegistry(routedNavigationDependencies, rateLimitedLibraryConnectionDependencies),
+			LibraryFilePropertiesDependentsRegistry(routedNavigationDependencies, rateLimitedFilePropertiesDependencies),
 			viewModelStoreOwner,
 			nowPlayingViewDependencies,
 			connectionSessionViewModels,

@@ -21,10 +21,10 @@ import com.lasthopesoftware.resources.RecordingTypedMessageBus
 import com.namehillsoftware.handoff.promises.Promise
 import io.mockk.every
 import io.mockk.mockk
+import java.net.URL
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
-import java.net.URL
 
 private const val libraryId = 681
 
@@ -48,7 +48,7 @@ class WhenTheServiceFileChangesConcurrently {
 	private val secondPlaylistPosition by lazy { 116 % playlist.size }
 	private val secondServiceFile by lazy { playlist[secondPlaylistPosition] }
 
-	private val deferredFilePropertiesPromise = DeferredPromise(Unit)
+	private val deferredFilePropertiesPromise = DeferredPromise(true)
 
 	private val services by lazy {
 		val nowPlaying = NowPlaying(

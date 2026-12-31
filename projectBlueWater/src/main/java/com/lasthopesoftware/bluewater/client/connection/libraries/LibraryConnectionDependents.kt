@@ -8,10 +8,12 @@ import com.lasthopesoftware.bluewater.client.browsing.files.access.RevisionCache
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.CachedFilePropertiesProvider
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.DelegatingFilePropertiesProvider
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.FilePropertiesProvider
-import com.lasthopesoftware.bluewater.client.browsing.files.properties.FreshestRevisionFilePropertiesProvider
+import com.lasthopesoftware.bluewater.client.browsing.files.properties.LibraryFilePropertiesDependencies
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.ProvideFreshLibraryFileProperties
+import com.lasthopesoftware.bluewater.client.browsing.files.properties.ProvideLibraryFileProperties
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.repository.FilePropertyCache
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.storage.FilePropertyStorage
+import com.lasthopesoftware.bluewater.client.browsing.files.properties.storage.UpdateFileProperties
 import com.lasthopesoftware.bluewater.client.browsing.items.access.BroadcastingItemProvider
 import com.lasthopesoftware.bluewater.client.browsing.items.access.CachedItemProvider
 import com.lasthopesoftware.bluewater.client.browsing.items.access.DelegatingItemProvider
@@ -33,57 +35,96 @@ import com.lasthopesoftware.policies.caching.CachePromiseFunctions
 import com.lasthopesoftware.policies.caching.CachingPolicyFactory
 import com.lasthopesoftware.policies.caching.LruCachePolicy
 import com.lasthopesoftware.policies.caching.TimedExpirationPromiseCache
-import com.lasthopesoftware.policies.ratelimiting.RateLimitingExecutionPolicy
 import com.lasthopesoftware.policies.retries.RecursivePromiseRetryHandler
 import com.lasthopesoftware.policies.retries.RetryExecutionPolicy
 import org.joda.time.Duration
 
-interface LibraryConnectionDependents {
+interface LibraryConnectionDependents : LibraryFilePropertiesDependencies {
 	val urlKeyProvider: UrlKeyProvider
 	val revisionProvider: CheckRevisions
-	val filePropertiesStorage: FilePropertyStorage
 	val itemProvider: ProvideItems
 	val libraryFilesProvider: ProvideLibraryFiles
 	val playbackLibraryItems: PlaybackLibraryItems
 	val pollForConnections: PollForLibraryConnections
-	val libraryFilePropertiesProvider: CachedFilePropertiesProvider
-	val freshLibraryFileProperties: ProvideFreshLibraryFileProperties
 	val connectionAuthenticationChecker: ConnectionAuthenticationChecker
 }
 
 class LibraryConnectionRegistry(application: ApplicationDependencies) : LibraryConnectionDependents {
+	private val guaranteedLibraryConnectionProvider by lazy { GuaranteedLibraryConnectionProvider(application.libraryConnectionProvider) }
+
+	override val connectionAuthenticationChecker by lazy { ConnectionAuthenticationChecker(application.libraryConnectionProvider) }
+
+	override val freshLibraryFileProperties: ProvideFreshLibraryFileProperties by lazy {
+		FilePropertiesProvider(guaranteedLibraryConnectionProvider)
+	}
+
+	override val libraryFilePropertiesProvider: ProvideLibraryFileProperties
+		get() = freshLibraryFileProperties
+
+	override val urlKeyProvider by lazy { UrlKeyProvider(application.libraryConnectionProvider) }
+
+	override val revisionProvider by lazy {
+		LibraryRevisionProvider(application.libraryConnectionProvider)
+	}
+
+	override val filePropertiesStorage by lazy {
+		FilePropertyStorage(
+			application.libraryConnectionProvider,
+			connectionAuthenticationChecker
+		)
+	}
+
+	override val itemProvider by lazy {
+		LocalItemEnrichingProvider(
+			BroadcastingItemProvider(
+				ItemProvider(guaranteedLibraryConnectionProvider),
+				application.sendApplicationMessages,
+			),
+			application.stringResources,
+		)
+	}
+
+	override val libraryFilesProvider by lazy {
+		LibraryFileProvider(application.libraryConnectionProvider)
+	}
+
+	override val playbackLibraryItems by lazy { ItemPlayback(libraryFilesProvider, application.playbackServiceController) }
+
+	override val pollForConnections by lazy {
+		LibraryConnectionPollingSessions(LibraryConnectionPoller(application.connectionSessions, ConnectionPollTimes))
+	}
+}
+
+open class OverriddenFilePropertiesLibraryConnectionRegistry(
+	innerConnectionDependencies: LibraryConnectionDependents,
+	private val innerFilePropertiesDependencies: LibraryFilePropertiesDependencies,
+) : LibraryConnectionDependents by innerConnectionDependencies, LibraryFilePropertiesDependencies by innerFilePropertiesDependencies {
+	override val filePropertiesStorage: UpdateFileProperties
+		get() = innerFilePropertiesDependencies.filePropertiesStorage
+
+	override val freshLibraryFileProperties: ProvideFreshLibraryFileProperties
+		get() = innerFilePropertiesDependencies.freshLibraryFileProperties
+
+	override val libraryFilePropertiesProvider: ProvideLibraryFileProperties
+		get() = innerFilePropertiesDependencies.libraryFilePropertiesProvider
+}
+
+class CachingLibraryConnectionRegistry(
+	application: ApplicationDependencies,
+	inner: LibraryConnectionDependents,
+	innerFilePropertiesDependencies: LibraryFilePropertiesDependencies,
+) : OverriddenFilePropertiesLibraryConnectionRegistry(inner, innerFilePropertiesDependencies) {
 	companion object {
 		private val revisionExpirationTime by lazy { Duration.standardSeconds(30) }
 		private const val maxCachedLibraryFiles = 10
 		private const val maxCachedLibraryItems = 20
 	}
 
-	private val guaranteedLibraryConnectionProvider by lazy { GuaranteedLibraryConnectionProvider(application.libraryConnectionProvider) }
-
-	override val connectionAuthenticationChecker by lazy { ConnectionAuthenticationChecker(application.libraryConnectionProvider) }
-
-	override val freshLibraryFileProperties: ProvideFreshLibraryFileProperties by lazy {
-		FreshestRevisionFilePropertiesProvider(
-			FilePropertiesProvider(guaranteedLibraryConnectionProvider),
-			urlKeyProvider,
-			revisionProvider,
-			FilePropertyCache,
-		)
-	}
-
-	override val libraryFilePropertiesProvider by lazy {
-		CachedFilePropertiesProvider(
-			urlKeyProvider,
-			freshLibraryFileProperties,
-			FilePropertyCache,
-		)
-	}
-
 	override val urlKeyProvider by lazy { UrlKeyProvider(application.libraryConnectionProvider) }
 
 	override val revisionProvider by lazy {
 		DelegatingLibraryRevisionProvider(
-			LibraryRevisionProvider(application.libraryConnectionProvider),
+			inner.revisionProvider,
 			object : CachingPolicyFactory() {
 				override fun <Input : Any, Output> getCache(): CachePromiseFunctions<Input, Output> =
 					TimedExpirationPromiseCache(revisionExpirationTime)
@@ -91,26 +132,9 @@ class LibraryConnectionRegistry(application: ApplicationDependencies) : LibraryC
 		)
 	}
 
-	override val filePropertiesStorage by lazy {
-		FilePropertyStorage(
-			application.libraryConnectionProvider,
-			urlKeyProvider,
-			connectionAuthenticationChecker,
-			revisionProvider,
-			FilePropertyCache,
-			application.sendApplicationMessages
-		)
-	}
-
 	override val itemProvider by lazy {
 		CachedItemProvider(
-			LocalItemEnrichingProvider(
-				BroadcastingItemProvider(
-					ItemProvider(guaranteedLibraryConnectionProvider),
-					application.sendApplicationMessages,
-				),
-				application.stringResources,
-			),
+			inner.itemProvider,
 			revisionProvider,
 			LruCachePolicy(maxCachedLibraryItems),
 		)
@@ -118,16 +142,10 @@ class LibraryConnectionRegistry(application: ApplicationDependencies) : LibraryC
 
 	override val libraryFilesProvider by lazy {
 		RevisionCachedLibraryFileProvider(
-			LibraryFileProvider(application.libraryConnectionProvider),
+			inner.libraryFilesProvider,
 			revisionProvider,
 			LruCachePolicy(maxCachedLibraryFiles),
 		)
-	}
-
-	override val playbackLibraryItems by lazy { ItemPlayback(libraryFilesProvider, application.playbackServiceController) }
-
-	override val pollForConnections by lazy {
-		LibraryConnectionPollingSessions(LibraryConnectionPoller(application.connectionSessions, ConnectionPollTimes))
 	}
 }
 
@@ -162,26 +180,6 @@ class RetryingLibraryConnectionRegistry(inner: LibraryConnectionDependents) : Li
 		DelegatingLibraryFileProvider(
 			inner.libraryFilesProvider,
 			connectionLostRetryPolicy,
-		)
-	}
-}
-
-class RateLimitedFilePropertiesDependencies(
-	private val filePropertiesRatePolicy: RateLimitingExecutionPolicy,
-	inner: LibraryConnectionDependents,
-) : LibraryConnectionDependents by inner {
-	override val freshLibraryFileProperties by lazy {
-		DelegatingFilePropertiesProvider(
-			inner.freshLibraryFileProperties,
-			filePropertiesRatePolicy,
-		)
-	}
-
-	override val libraryFilePropertiesProvider by lazy {
-		CachedFilePropertiesProvider(
-			urlKeyProvider,
-			freshLibraryFileProperties,
-			FilePropertyCache,
 		)
 	}
 }

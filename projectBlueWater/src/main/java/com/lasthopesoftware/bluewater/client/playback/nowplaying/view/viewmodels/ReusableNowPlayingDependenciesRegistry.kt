@@ -3,6 +3,7 @@ package com.lasthopesoftware.bluewater.client.playback.nowplaying.view.viewmodel
 import androidx.lifecycle.ViewModelStoreOwner
 import com.lasthopesoftware.bluewater.ApplicationDependencies
 import com.lasthopesoftware.bluewater.client.ActivitySuppliedDependencies
+import com.lasthopesoftware.bluewater.client.browsing.files.properties.LibraryFilePropertiesDependencies
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.LibraryFilePropertiesDependents
 import com.lasthopesoftware.bluewater.client.browsing.items.playlists.PlaylistsStorage
 import com.lasthopesoftware.bluewater.client.connection.libraries.LibraryConnectionDependents
@@ -15,23 +16,20 @@ class ReusableNowPlayingDependenciesRegistry(
 	applicationDependencies: ApplicationDependencies,
 	activitySuppliedDependencies: ActivitySuppliedDependencies,
 	libraryConnectionDependents: LibraryConnectionDependents,
+	libraryFilePropertiesDependencies: LibraryFilePropertiesDependencies,
 	libraryFilePropertiesDependents: LibraryFilePropertiesDependents,
 	viewModelStoreOwner: ViewModelStoreOwner
 ) : ReusableNowPlayingViewDependencies {
 	override val nowPlayingCoverArtViewModel by viewModelStoreOwner.buildViewModelLazily {
 		with (applicationDependencies) {
-			with (libraryConnectionDependents) {
-				with (libraryFilePropertiesDependents) {
-					NowPlayingCoverArtViewModel(
-						registerForApplicationMessages,
-						nowPlayingState,
-						urlKeyProvider,
-						defaultImageProvider,
-						imageBytesProvider,
-						pollForConnections,
-					)
-				}
-			}
+			NowPlayingCoverArtViewModel(
+				registerForApplicationMessages,
+				nowPlayingState,
+				libraryConnectionDependents.urlKeyProvider,
+				defaultImageProvider,
+				libraryFilePropertiesDependents.imageBytesProvider,
+				libraryConnectionDependents.pollForConnections,
+			)
 		}
 	}
 
@@ -64,20 +62,18 @@ class ReusableNowPlayingDependenciesRegistry(
 
 	override val nowPlayingFilePropertiesViewModel by viewModelStoreOwner.buildViewModelLazily {
 		with (applicationDependencies) {
-			with(libraryConnectionDependents) {
-				NowPlayingFilePropertiesViewModel(
-					registerForApplicationMessages,
-					nowPlayingState,
-					freshLibraryFileProperties,
-					urlKeyProvider,
-					filePropertiesStorage,
-					connectionAuthenticationChecker,
-					playbackServiceController,
-					pollForConnections,
-					stringResources,
-					nowPlayingViewModelMessageBus,
-				)
-			}
+			NowPlayingFilePropertiesViewModel(
+				registerForApplicationMessages,
+				nowPlayingState,
+				libraryFilePropertiesDependencies.freshLibraryFileProperties,
+				libraryConnectionDependents.urlKeyProvider,
+				libraryFilePropertiesDependencies.filePropertiesStorage,
+				libraryConnectionDependents.connectionAuthenticationChecker,
+				playbackServiceController,
+				libraryConnectionDependents.pollForConnections,
+				stringResources,
+				nowPlayingViewModelMessageBus,
+			)
 		}
 	}
 }

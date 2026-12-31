@@ -12,12 +12,13 @@ import androidx.work.WorkerParameters
 import com.google.common.util.concurrent.ListenableFuture
 import com.lasthopesoftware.bluewater.ApplicationDependenciesContainer.applicationDependencies
 import com.lasthopesoftware.bluewater.R
+import com.lasthopesoftware.bluewater.client.browsing.files.properties.InMemoryStoredFilePropertyDependencies
+import com.lasthopesoftware.bluewater.client.browsing.files.properties.RateLimitedFilePropertiesDependencies
 import com.lasthopesoftware.bluewater.client.browsing.library.access.DelegatingLibraryProvider
 import com.lasthopesoftware.bluewater.client.connection.PacketSender
 import com.lasthopesoftware.bluewater.client.connection.libraries.DelegatingLibraryConnectionProvider
 import com.lasthopesoftware.bluewater.client.connection.libraries.LibraryConnectionProvider
 import com.lasthopesoftware.bluewater.client.connection.libraries.LibraryConnectionRegistry
-import com.lasthopesoftware.bluewater.client.connection.libraries.RateLimitedFilePropertiesDependencies
 import com.lasthopesoftware.bluewater.client.connection.live.LiveServerConnectionProvider
 import com.lasthopesoftware.bluewater.client.connection.lookup.ServerInfoXmlRequest
 import com.lasthopesoftware.bluewater.client.connection.lookup.ServerLookup
@@ -120,9 +121,18 @@ open class SyncWorker(private val context: Context, workerParams: WorkerParamete
 	}
 
 	private val libraryConnectionDependents by lazy {
+		LibraryConnectionRegistry(applicationDependencies)
+	}
+
+	private val libraryFilePropertiesDependencies by lazy {
 		RateLimitedFilePropertiesDependencies(
 			RateLimitingExecutionPolicy(Runtime.getRuntime().availableProcessors().coerceAtMost(6)),
 			LibraryConnectionRegistry(applicationDependencies),
+			InMemoryStoredFilePropertyDependencies(
+				libraryConnectionDependents,
+				applicationDependencies,
+				libraryConnectionDependents
+			)
 		)
 	}
 	private val applicationMessageBus by lazy { getApplicationMessageBus().getScopedMessageBus() }
@@ -153,7 +163,7 @@ open class SyncWorker(private val context: Context, workerParams: WorkerParamete
 		)
 	}
 
-	private val fileProperties by lazy { libraryConnectionDependents.libraryFilePropertiesProvider }
+	private val fileProperties by lazy { libraryFilePropertiesDependencies.libraryFilePropertiesProvider }
 
 	private val externalContentRepository by lazy {
 		ExternalContentRepository(

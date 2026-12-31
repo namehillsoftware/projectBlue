@@ -17,7 +17,7 @@ interface RemoteLibraryAccess {
 		property: String,
 		value: String,
 		isFormatted: Boolean
-	): Promise<Unit>
+	): Promise<Boolean>
 
 	fun promiseItems(itemId: KeyedIdentifier?): Promise<List<IItem>>
 	fun promiseAudioPlaylistPaths(): Promise<List<String>>

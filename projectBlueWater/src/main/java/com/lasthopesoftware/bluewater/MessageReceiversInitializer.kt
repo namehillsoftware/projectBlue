@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.content.Context
 import androidx.startup.Initializer
 import com.lasthopesoftware.bluewater.ApplicationDependenciesContainer.applicationDependencies
+import com.lasthopesoftware.bluewater.client.browsing.files.properties.InMemoryStoredFilePropertyDependencies
 import com.lasthopesoftware.bluewater.client.connection.libraries.LibraryConnectionRegistry
 import com.lasthopesoftware.bluewater.client.connection.session.ConnectionSessionSettingsChangeReceiver
 import com.lasthopesoftware.bluewater.client.playback.nowplaying.broadcasters.notification.NotificationsConfiguration
@@ -54,10 +55,15 @@ class MessageReceiversInitializer : Initializer<Unit> {
 						.buildReadPermissionsRequestNotification(readPermissionsNeeded.libraryId))
 			}
 
+			val libraryConnectionRegistry = LibraryConnectionRegistry(this)
 			registerForApplicationMessages.registerReceiver(
 				PlaybackFileStartedScrobbleDroidProxy(
 					context,
-					LibraryConnectionRegistry(this).libraryFilePropertiesProvider,
+					InMemoryStoredFilePropertyDependencies(
+						libraryConnectionRegistry,
+						this,
+						libraryConnectionRegistry
+					).libraryFilePropertiesProvider,
 					ScrobbleIntentProvider,
 				)
 			)

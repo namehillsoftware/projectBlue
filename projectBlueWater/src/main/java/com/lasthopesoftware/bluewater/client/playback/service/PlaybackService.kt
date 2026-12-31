@@ -29,6 +29,7 @@ import com.lasthopesoftware.bluewater.android.services.ControlService
 import com.lasthopesoftware.bluewater.android.services.GenericBinder
 import com.lasthopesoftware.bluewater.android.services.promiseBoundService
 import com.lasthopesoftware.bluewater.client.browsing.files.ServiceFile
+import com.lasthopesoftware.bluewater.client.browsing.files.properties.InMemoryStoredFilePropertyDependencies
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.LibraryFilePropertiesDependentsRegistry
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.playstats.UpdatePlayStatsOnPlaybackCompletedReceiver
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.playstats.playedfile.PlayedFilePlayStatsUpdater
@@ -37,6 +38,7 @@ import com.lasthopesoftware.bluewater.client.browsing.files.uri.RemoteFileUriPro
 import com.lasthopesoftware.bluewater.client.browsing.library.access.session.BrowserLibrarySelection
 import com.lasthopesoftware.bluewater.client.browsing.library.access.session.ProvideSelectedLibraryId
 import com.lasthopesoftware.bluewater.client.browsing.library.repository.LibraryId
+import com.lasthopesoftware.bluewater.client.connection.libraries.CachingLibraryConnectionRegistry
 import com.lasthopesoftware.bluewater.client.connection.libraries.GuaranteedLibraryConnectionProvider
 import com.lasthopesoftware.bluewater.client.connection.libraries.LibraryConnectionRegistry
 import com.lasthopesoftware.bluewater.client.connection.libraries.ProvideLibraryConnections
@@ -120,12 +122,12 @@ import com.namehillsoftware.handoff.promises.Promise
 import io.reactivex.rxjava3.core.Observable
 import io.reactivex.rxjava3.disposables.Disposable
 import io.reactivex.rxjava3.internal.schedulers.ExecutorScheduler
-import kotlinx.parcelize.IgnoredOnParcel
-import kotlinx.parcelize.Parcelize
-import org.joda.time.Duration
 import java.util.concurrent.CancellationException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import kotlinx.parcelize.IgnoredOnParcel
+import kotlinx.parcelize.Parcelize
+import org.joda.time.Duration
 
 @UnstableApi open class PlaybackService :
 	Service(),
@@ -395,7 +397,18 @@ import java.util.concurrent.TimeoutException
 		playbackServiceDependencies.libraryConnectionProvider
 	}
 
-	private val libraryConnectionDependencies by lazy { LibraryConnectionRegistry(playbackServiceDependencies) }
+	private val libraryConnectionDependencies by lazy {
+		val registry = LibraryConnectionRegistry(playbackServiceDependencies)
+		CachingLibraryConnectionRegistry(
+			playbackServiceDependencies,
+			registry,
+			InMemoryStoredFilePropertyDependencies(
+				registry,
+				playbackServiceDependencies,
+				registry
+			)
+		)
+	}
 
 	private val libraryFilePropertiesDependents by lazy {
 		LibraryFilePropertiesDependentsRegistry(playbackServiceDependencies, libraryConnectionDependencies)
