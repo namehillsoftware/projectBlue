@@ -4,16 +4,13 @@ import com.lasthopesoftware.bluewater.client.browsing.files.list.ReusableFileIte
 import com.lasthopesoftware.bluewater.client.browsing.files.list.ReusablePlaylistFileItemViewModelProvider
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.LibraryFilePropertiesDependents
 import com.lasthopesoftware.bluewater.client.connection.libraries.LibraryConnectionDependents
-import com.lasthopesoftware.bluewater.client.connection.session.ConnectionWatcherViewModel
-import com.lasthopesoftware.bluewater.client.connection.session.initialization.ConnectionStatusViewModel
+import com.lasthopesoftware.bluewater.client.connection.session.ConnectionManagementViewModelDependencies
 import com.lasthopesoftware.bluewater.client.playback.nowplaying.view.viewmodels.ReusableNowPlayingViewDependencies
 
 /**
  * View Models that work best when declared with a local ViewModelOwner
  */
-interface ReusedViewModelDependencies : ReusableNowPlayingViewDependencies, EntryDependencies, LibraryConnectionDependents, LibraryFilePropertiesDependents {
+interface ReusedViewModelDependencies : ConnectionManagementViewModelDependencies, ReusableNowPlayingViewDependencies, EntryDependencies, LibraryConnectionDependents, LibraryFilePropertiesDependents {
 	val reusablePlaylistFileItemViewModelProvider: ReusablePlaylistFileItemViewModelProvider
 	val reusableFileItemViewModelProvider: ReusableFileItemViewModelProvider
-	val connectionStatusViewModel: ConnectionStatusViewModel
-	val connectionWatcherViewModel: ConnectionWatcherViewModel
 }

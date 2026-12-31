@@ -1,0 +1,8 @@
+package com.lasthopesoftware.bluewater.client.connection.session
+
+import com.lasthopesoftware.bluewater.client.connection.session.initialization.ConnectionStatusViewModel
+
+interface ConnectionManagementViewModelDependencies {
+	val connectionStatusViewModel: ConnectionStatusViewModel
+	val connectionWatcherViewModel: ConnectionWatcherViewModel
+}

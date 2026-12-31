@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lasthopesoftware.bluewater.LoggingApplicationNavigation
 import com.lasthopesoftware.bluewater.R
 import com.lasthopesoftware.bluewater.android.ui.ScreenDimensionsScope
@@ -112,9 +111,8 @@ import com.lasthopesoftware.bluewater.client.connection.ConnectionLostExceptionF
 import com.lasthopesoftware.bluewater.client.connection.libraries.LibraryConnectionRegistry
 import com.lasthopesoftware.bluewater.client.connection.libraries.RateLimitedFilePropertiesDependencies
 import com.lasthopesoftware.bluewater.client.connection.libraries.RetryingLibraryConnectionRegistry
-import com.lasthopesoftware.bluewater.client.connection.session.initialization.ConnectionStatusViewModel
+import com.lasthopesoftware.bluewater.client.connection.session.ConnectionManagementViewModelRegistry
 import com.lasthopesoftware.bluewater.client.connection.session.initialization.ConnectionUpdatesView
-import com.lasthopesoftware.bluewater.client.connection.session.initialization.DramaticConnectionInitializationController
 import com.lasthopesoftware.bluewater.client.playback.nowplaying.view.KeepScreenOn
 import com.lasthopesoftware.bluewater.client.playback.nowplaying.view.NowPlayingCoverArtView
 import com.lasthopesoftware.bluewater.client.playback.nowplaying.view.NowPlayingNarrowView
@@ -814,21 +812,20 @@ fun ResponsiveApplication(
 		)
 	}
 
-	val connectionStatusViewModel = viewModel {
-		with (entryDependencies) {
-			ConnectionStatusViewModel(
-				stringResources,
-				DramaticConnectionInitializationController(connectionSessions),
-				registerForApplicationMessages,
-			)
-		}
+	val viewModelStoreOwner = LocalViewModelStoreOwner.current ?: return
+	val connectionSessionViewModels = remember(entryDependencies, viewModelStoreOwner) {
+		ConnectionManagementViewModelRegistry(
+			entryDependencies,
+			LibraryConnectionRegistry(entryDependencies),
+			viewModelStoreOwner,
+		)
 	}
 
-	val routedNavigationDependencies = rememberAutoCloseable(destinationGraphNavigation, connectionStatusViewModel, navController) {
+	val routedNavigationDependencies = rememberAutoCloseable(destinationGraphNavigation, connectionSessionViewModels, navController) {
 		RoutedNavigationDependencies(
 			entryDependencies,
 			destinationGraphNavigation,
-			connectionStatusViewModel,
+			connectionSessionViewModels,
 			navController
 		)
 	}
@@ -839,7 +836,6 @@ fun ResponsiveApplication(
 		)
 	}
 
-	val viewModelStoreOwner = LocalViewModelStoreOwner.current ?: return
 	val nowPlayingViewDependencies = remember(routedNavigationDependencies, retryingLibraryConnectionDependencies, activitySuppliedDependencies, viewModelStoreOwner) {
 		ReusableNowPlayingDependenciesRegistry(
 			routedNavigationDependencies,
@@ -864,7 +860,7 @@ fun ResponsiveApplication(
 			LibraryFilePropertiesDependentsRegistry(routedNavigationDependencies, rateLimitedLibraryConnectionDependencies),
 			viewModelStoreOwner,
 			nowPlayingViewDependencies,
-			connectionStatusViewModel,
+			connectionSessionViewModels,
 		)
 	}
 
@@ -990,12 +986,14 @@ fun ResponsiveApplication(
 			AndroidOpennessWarningDialog(entryDependencies.androidOpennessWarningViewModel)
 		}
 
-		val isCheckingConnection by connectionStatusViewModel.isGettingConnection.subscribeAsState()
-		if (isCheckingConnection) {
-			Box(
-				modifier = Modifier.fillMaxSize()
-			) {
-				ConnectionUpdatesView(connectionViewModel = connectionStatusViewModel)
+		with (connectionSessionViewModels) {
+			val isCheckingConnection by connectionStatusViewModel.isGettingConnection.subscribeAsState()
+			if (isCheckingConnection) {
+				Box(
+					modifier = Modifier.fillMaxSize()
+				) {
+					ConnectionUpdatesView(connectionViewModel = connectionStatusViewModel)
+				}
 			}
 		}
 	}

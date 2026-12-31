@@ -5,8 +5,7 @@ import com.lasthopesoftware.bluewater.client.browsing.files.list.ReusableFileIte
 import com.lasthopesoftware.bluewater.client.browsing.files.list.ReusablePlaylistFileItemViewModelProvider
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.LibraryFilePropertiesDependents
 import com.lasthopesoftware.bluewater.client.connection.libraries.LibraryConnectionDependents
-import com.lasthopesoftware.bluewater.client.connection.session.ConnectionWatcherViewModel
-import com.lasthopesoftware.bluewater.client.connection.session.initialization.ConnectionStatusViewModel
+import com.lasthopesoftware.bluewater.client.connection.session.ConnectionManagementViewModelDependencies
 import com.lasthopesoftware.bluewater.client.playback.nowplaying.view.viewmodels.ReusableNowPlayingViewDependencies
 import com.lasthopesoftware.bluewater.shared.android.viewmodels.buildViewModelLazily
 
@@ -16,13 +15,14 @@ class ReusedViewModelRegistry(
 	libraryFilePropertiesDependents: LibraryFilePropertiesDependents,
     viewModelStoreOwner: ViewModelStoreOwner,
 	nowPlayingViewDependencies: ReusableNowPlayingViewDependencies,
-	override val connectionStatusViewModel: ConnectionStatusViewModel,
+	connectionSessionViewModelRegistry: ConnectionManagementViewModelDependencies,
 ) :
 	ReusedViewModelDependencies,
 	EntryDependencies by entryDependencies,
 	LibraryConnectionDependents by libraryConnectionDependents,
 	LibraryFilePropertiesDependents by libraryFilePropertiesDependents,
-	ReusableNowPlayingViewDependencies by nowPlayingViewDependencies
+	ReusableNowPlayingViewDependencies by nowPlayingViewDependencies,
+	ConnectionManagementViewModelDependencies by connectionSessionViewModelRegistry
 {
 	override val reusablePlaylistFileItemViewModelProvider by viewModelStoreOwner.buildViewModelLazily {
 		ReusablePlaylistFileItemViewModelProvider(
@@ -40,14 +40,6 @@ class ReusedViewModelRegistry(
 			urlKeyProvider,
 			stringResources,
 			registerForApplicationMessages,
-		)
-	}
-
-	override val connectionWatcherViewModel by viewModelStoreOwner.buildViewModelLazily {
-		ConnectionWatcherViewModel(
-			registerForApplicationMessages,
-			libraryConnectionProvider,
-			pollForConnections,
 		)
 	}
 }
