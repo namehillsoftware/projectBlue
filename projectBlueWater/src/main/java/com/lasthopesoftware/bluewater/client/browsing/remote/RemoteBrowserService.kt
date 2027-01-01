@@ -12,8 +12,9 @@ import com.lasthopesoftware.bluewater.client.browsing.files.properties.LibraryFi
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.RateLimitedFilePropertiesDependencies
 import com.lasthopesoftware.bluewater.client.browsing.items.ItemId
 import com.lasthopesoftware.bluewater.client.browsing.items.playlists.PlaylistId
+import com.lasthopesoftware.bluewater.client.connection.libraries.CachingLibraryConnectionRegistry
 import com.lasthopesoftware.bluewater.client.connection.libraries.LibraryConnectionRegistry
-import com.lasthopesoftware.bluewater.client.connection.libraries.OverriddenFilePropertiesLibraryConnectionRegistry
+import com.lasthopesoftware.bluewater.client.connection.libraries.RetryingLibraryConnectionRegistry
 import com.lasthopesoftware.bluewater.shared.MagicPropertyBuilder
 import com.lasthopesoftware.bluewater.shared.android.MediaSession.MediaSessionService
 import com.lasthopesoftware.bluewater.shared.cls
@@ -56,15 +57,18 @@ class RemoteBrowserService : MediaBrowserServiceCompat() {
 
 	private val libraryConnectionDependencies by lazy {
 		val registry = LibraryConnectionRegistry(applicationDependencies)
-		OverriddenFilePropertiesLibraryConnectionRegistry(
-			registry,
-			RateLimitedFilePropertiesDependencies(
-				RateLimitingExecutionPolicy(max(Runtime.getRuntime().availableProcessors() - 1, 1)),
+		RetryingLibraryConnectionRegistry(
+			CachingLibraryConnectionRegistry(
+				applicationDependencies,
 				registry,
-				InMemoryStoredFilePropertyDependencies(
+				RateLimitedFilePropertiesDependencies(
+					RateLimitingExecutionPolicy(max(Runtime.getRuntime().availableProcessors() - 1, 1)),
 					registry,
-					applicationDependencies,
-					registry,
+					InMemoryStoredFilePropertyDependencies(
+						registry,
+						applicationDependencies,
+						registry,
+					)
 				)
 			)
 		)

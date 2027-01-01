@@ -8,16 +8,20 @@ import com.lasthopesoftware.bluewater.ApplicationDependenciesContainer.applicati
 import com.lasthopesoftware.bluewater.android.services.GenericBinder
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.InMemoryStoredFilePropertyDependencies
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.LibraryFilePropertiesDependentsRegistry
+import com.lasthopesoftware.bluewater.client.browsing.files.properties.RateLimitedFilePropertiesDependencies
+import com.lasthopesoftware.bluewater.client.connection.libraries.CachingLibraryConnectionRegistry
 import com.lasthopesoftware.bluewater.client.connection.libraries.LibraryConnectionRegistry
-import com.lasthopesoftware.bluewater.client.connection.libraries.OverriddenFilePropertiesLibraryConnectionRegistry
+import com.lasthopesoftware.bluewater.client.connection.libraries.RetryingLibraryConnectionRegistry
 import com.lasthopesoftware.bluewater.client.playback.nowplaying.broadcasters.remote.MediaSessionBroadcaster
 import com.lasthopesoftware.bluewater.client.playback.service.receivers.MediaSessionCallbackReceiver
 import com.lasthopesoftware.bluewater.shared.lazyLogger
+import com.lasthopesoftware.policies.ratelimiting.RateLimitingExecutionPolicy
 import com.lasthopesoftware.promises.extensions.getSafely
 import com.lasthopesoftware.promises.extensions.toFuture
 import com.lasthopesoftware.resources.closables.PromisingCloseable
 import com.lasthopesoftware.resources.closables.PromisingCloseableManager
 import java.util.concurrent.TimeoutException
+import kotlin.math.max
 
 @UnstableApi class MediaSessionService : Service() {
 	companion object {
@@ -30,12 +34,19 @@ import java.util.concurrent.TimeoutException
 
 	private val libraryConnectionDependencies by lazy {
 		val registry = LibraryConnectionRegistry(applicationDependencies)
-		OverriddenFilePropertiesLibraryConnectionRegistry(
-			registry,
-			InMemoryStoredFilePropertyDependencies(
-				registry,
+		RetryingLibraryConnectionRegistry(
+			CachingLibraryConnectionRegistry(
 				applicationDependencies,
 				registry,
+				RateLimitedFilePropertiesDependencies(
+					RateLimitingExecutionPolicy(max(Runtime.getRuntime().availableProcessors() - 1, 1)),
+					registry,
+					InMemoryStoredFilePropertyDependencies(
+						registry,
+						applicationDependencies,
+						registry,
+					)
+				)
 			)
 		)
 	}
