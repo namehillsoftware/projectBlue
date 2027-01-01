@@ -59,18 +59,17 @@ class RemoteBrowserService : MediaBrowserServiceCompat() {
 		val registry = LibraryConnectionRegistry(applicationDependencies)
 		RetryingLibraryConnectionRegistry(
 			CachingLibraryConnectionRegistry(
-				applicationDependencies,
 				registry,
-				RateLimitedFilePropertiesDependencies(
-					RateLimitingExecutionPolicy(max(Runtime.getRuntime().availableProcessors() - 1, 1)),
+				InMemoryStoredFilePropertyDependencies(
+					RateLimitedFilePropertiesDependencies(
+						RateLimitingExecutionPolicy(max(Runtime.getRuntime().availableProcessors() - 1, 1)),
+						registry,
+						registry,
+					),
+					applicationDependencies,
 					registry,
-					InMemoryStoredFilePropertyDependencies(
-						registry,
-						applicationDependencies,
-						registry,
-					)
-				)
-			)
+				),
+			),
 		)
 	}
 

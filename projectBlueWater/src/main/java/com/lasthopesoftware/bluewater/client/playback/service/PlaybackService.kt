@@ -400,7 +400,6 @@ import org.joda.time.Duration
 	private val libraryConnectionDependencies by lazy {
 		val registry = LibraryConnectionRegistry(playbackServiceDependencies)
 		CachingLibraryConnectionRegistry(
-			playbackServiceDependencies,
 			registry,
 			InMemoryStoredFilePropertyDependencies(
 				registry,

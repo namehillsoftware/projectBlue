@@ -113,7 +113,6 @@ import com.lasthopesoftware.bluewater.client.browsing.registerBackNav
 import com.lasthopesoftware.bluewater.client.connection.ConnectionLostExceptionFilter
 import com.lasthopesoftware.bluewater.client.connection.libraries.CachingLibraryConnectionRegistry
 import com.lasthopesoftware.bluewater.client.connection.libraries.LibraryConnectionRegistry
-import com.lasthopesoftware.bluewater.client.connection.libraries.OverriddenFilePropertiesLibraryConnectionRegistry
 import com.lasthopesoftware.bluewater.client.connection.libraries.RetryingLibraryConnectionRegistry
 import com.lasthopesoftware.bluewater.client.connection.session.ConnectionManagementViewModelRegistry
 import com.lasthopesoftware.bluewater.client.connection.session.initialization.ConnectionUpdatesView
@@ -810,7 +809,6 @@ fun ResponsiveApplication(
 		// Retries are still nice, though
 		RetryingLibraryConnectionRegistry(
 			CachingLibraryConnectionRegistry(
-				entryDependencies,
 				libraryConnectionRegistry,
 				InMemoryStoredFilePropertyDependencies(
 					libraryConnectionRegistry,
@@ -864,16 +862,29 @@ fun ResponsiveApplication(
 	}
 
 	val listFileItemViewModelRegistry = remember {
-		ReusableFileItemViewModelRegistry(
-			routedNavigationDependencies,
-			OverriddenFilePropertiesLibraryConnectionRegistry(
-				entryLibraryConnectionRegistry,
-				RateLimitedFilePropertiesDependencies(
-					RateLimitingExecutionPolicy(1),
-					entryLibraryConnectionRegistry,
-					entryLibraryConnectionRegistry,
+		// File item connections don't need to be routed through `ConnectionStatusViewModel` either, popping up lost connection
+		// views each time a connection is lost for a line item would be suboptimal.
+		val libraryConnectionRegistry = LibraryConnectionRegistry(entryDependencies)
+		// Retries are still nice, though
+		val retryingLibraryConnectionRegistry = RetryingLibraryConnectionRegistry(
+			CachingLibraryConnectionRegistry(
+				libraryConnectionRegistry,
+				InMemoryStoredFilePropertyDependencies(
+					// Rate-limit to a single connection for file properties on the innermost connections.
+					RateLimitedFilePropertiesDependencies(
+						RateLimitingExecutionPolicy(1),
+						libraryConnectionRegistry,
+						libraryConnectionRegistry,
+					),
+					entryDependencies,
+					libraryConnectionRegistry,
 				),
 			),
+		)
+
+		ReusableFileItemViewModelRegistry(
+			routedNavigationDependencies,
+			retryingLibraryConnectionRegistry,
 			viewModelStoreOwner,
 		)
 	}
@@ -882,7 +893,6 @@ fun ResponsiveApplication(
 		val libraryConnectionRegistry = LibraryConnectionRegistry(routedNavigationDependencies)
 		RetryingLibraryConnectionRegistry(
 			CachingLibraryConnectionRegistry(
-				routedNavigationDependencies,
 				libraryConnectionRegistry,
 				InMemoryStoredFilePropertyDependencies(
 					libraryConnectionRegistry,

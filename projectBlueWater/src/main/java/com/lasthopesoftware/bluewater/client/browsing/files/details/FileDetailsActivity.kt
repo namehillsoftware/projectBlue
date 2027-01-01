@@ -50,8 +50,7 @@ import java.io.IOException
 	private val libraryConnectedDependencies by lazy {
 		val registry = LibraryConnectionRegistry(localApplicationDependencies)
 		CachingLibraryConnectionRegistry(
-			localApplicationDependencies,
-			registry,
+            registry,
 			InMemoryStoredFilePropertyDependencies(
 				registry,
 				localApplicationDependencies,

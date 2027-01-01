@@ -110,7 +110,6 @@ open class OverriddenFilePropertiesLibraryConnectionRegistry(
 }
 
 class CachingLibraryConnectionRegistry(
-	application: ApplicationDependencies,
 	inner: LibraryConnectionDependents,
 	innerFilePropertiesDependencies: LibraryFilePropertiesDependencies,
 ) : OverriddenFilePropertiesLibraryConnectionRegistry(inner, innerFilePropertiesDependencies) {
@@ -119,8 +118,6 @@ class CachingLibraryConnectionRegistry(
 		private const val maxCachedLibraryFiles = 10
 		private const val maxCachedLibraryItems = 20
 	}
-
-	override val urlKeyProvider by lazy { UrlKeyProvider(application.libraryConnectionProvider) }
 
 	override val revisionProvider by lazy {
 		DelegatingLibraryRevisionProvider(

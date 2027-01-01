@@ -11,29 +11,21 @@ class ReusableFileItemViewModelRegistry(
 	viewModelStoreOwner: ViewModelStoreOwner,
 ) : ListFileItemViewModelDependencies {
 	override val reusablePlaylistFileItemViewModelProvider by viewModelStoreOwner.buildViewModelLazily {
-		with (entryDependencies) {
-			with (libraryConnectionDependents) {
-				ReusablePlaylistFileItemViewModelProvider(
-					libraryFilePropertiesProvider,
-					urlKeyProvider,
-					stringResources,
-					menuMessageBus,
-					registerForApplicationMessages,
-				)
-			}
-		}
+		ReusablePlaylistFileItemViewModelProvider(
+			libraryConnectionDependents.libraryFilePropertiesProvider,
+			libraryConnectionDependents.urlKeyProvider,
+			entryDependencies.stringResources,
+			entryDependencies.menuMessageBus,
+			entryDependencies.registerForApplicationMessages,
+		)
 	}
 
 	override val reusableFileItemViewModelProvider by viewModelStoreOwner.buildViewModelLazily {
-		with (entryDependencies) {
-			with (libraryConnectionDependents) {
-				ReusableFileItemViewModelProvider(
-					libraryFilePropertiesProvider,
-					urlKeyProvider,
-					stringResources,
-					registerForApplicationMessages,
-				)
-			}
-		}
+		ReusableFileItemViewModelProvider(
+			libraryConnectionDependents.libraryFilePropertiesProvider,
+			libraryConnectionDependents.urlKeyProvider,
+			entryDependencies.stringResources,
+			entryDependencies.registerForApplicationMessages,
+		)
 	}
 }
