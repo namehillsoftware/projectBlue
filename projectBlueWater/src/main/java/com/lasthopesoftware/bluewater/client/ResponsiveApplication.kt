@@ -870,7 +870,7 @@ fun ResponsiveApplication(
 			CachingLibraryConnectionRegistry(
 				libraryConnectionRegistry,
 				InMemoryStoredFilePropertyDependencies(
-					// Rate-limit to a single connection for file properties on the innermost connections.
+					// Rate-limit to a single connection for file properties, on the innermost connections.
 					RateLimitedFilePropertiesDependencies(
 						RateLimitingExecutionPolicy(1),
 						libraryConnectionRegistry,
@@ -889,9 +889,11 @@ fun ResponsiveApplication(
 		)
 	}
 
-	val retryingLibraryConnectionRegistry = remember(routedNavigationDependencies) {
+	val responsiveApplicationDependencies = remember(routedNavigationDependencies, viewModelStoreOwner, nowPlayingViewDependencies, listFileItemViewModelRegistry) {
+		// Run all other connections through the connection status view model to trigger UI updates
+		// Rate limiting is not as important for any connections that aren't mass file property retrieval
 		val libraryConnectionRegistry = LibraryConnectionRegistry(routedNavigationDependencies)
-		RetryingLibraryConnectionRegistry(
+		val retryingLibraryConnectionRegistry = RetryingLibraryConnectionRegistry(
 			CachingLibraryConnectionRegistry(
 				libraryConnectionRegistry,
 				InMemoryStoredFilePropertyDependencies(
@@ -901,9 +903,7 @@ fun ResponsiveApplication(
 				),
 			)
 		)
-	}
 
-	val reusedViewModelDependencies = remember(routedNavigationDependencies, retryingLibraryConnectionRegistry, viewModelStoreOwner, nowPlayingViewDependencies) {
 		ResponsiveApplicationViewModelRegistry(
 			routedNavigationDependencies,
 			retryingLibraryConnectionRegistry,
@@ -932,7 +932,7 @@ fun ResponsiveApplication(
 					LocalViewModelStoreOwner.current
 						?.let { viewModelStoreOwner ->
 							ScopedViewModelRegistry(
-								reusedViewModelDependencies,
+								responsiveApplicationDependencies,
 								permissionsDependencies,
 								viewModelStoreOwner,
 							)
@@ -980,7 +980,7 @@ fun ResponsiveApplication(
 					LocalViewModelStoreOwner.current
 						?.let { viewModelStoreOwner ->
 							ScopedViewModelRegistry(
-								reusedViewModelDependencies,
+								responsiveApplicationDependencies,
 								permissionsDependencies,
 								viewModelStoreOwner,
 							)
@@ -1008,7 +1008,7 @@ fun ResponsiveApplication(
 					LocalViewModelStoreOwner.current
 						?.let { viewModelStoreOwner ->
 							ScopedViewModelRegistry(
-								reusedViewModelDependencies,
+								responsiveApplicationDependencies,
 								permissionsDependencies,
 								viewModelStoreOwner,
 							)
