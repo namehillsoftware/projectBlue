@@ -117,6 +117,27 @@ the design focus that is applied to a given area of the application:
 - Screen: a component that generally controls its environment; influences screen and/or window chrome
 - View: a component that fully encapsulates a certain area, but does not control its environment
 
+## Entry Points
+
+project blue consists of one active UI entry point, `EntryActivity`, an unused `FileDetailsActivity`
+entrypoint (kept for future muti-window purposes), and a few service entry points:
+
+- `PlaybackService`
+- `SyncWorker`
+- `RemoteBrowserService`
+- `MediaSessionService`
+
+A few initializers also function as entry points:
+
+- `LoggerFactoryInitializer`
+- `MessageReceiversInitializer`
+- `LiveNowPlayingLookupInitializer`
+- `SyncSchedulerInitializer`
+
+To keep resource management flexible but consistent, all entry points can maintain their own 
+distinct dependency trees when necessary, but all share a common root at
+[ApplicationDependenciesContainer](./projectBlueWater/src/main/java/com/lasthopesoftware/bluewater/ApplicationDependenciesContainer.kt).
+
 ## Authors
 
 - David Vedvick

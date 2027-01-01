@@ -1,0 +1,23 @@
+package com.lasthopesoftware.bluewater.client.browsing
+
+import com.lasthopesoftware.bluewater.client.browsing.files.list.ListFileItemViewModelDependencies
+import com.lasthopesoftware.bluewater.client.browsing.files.properties.LibraryFilePropertiesDependents
+import com.lasthopesoftware.bluewater.client.connection.libraries.LibraryConnectionDependents
+import com.lasthopesoftware.bluewater.client.connection.session.ConnectionManagementViewModelDependencies
+import com.lasthopesoftware.bluewater.client.playback.nowplaying.view.viewmodels.ReusableNowPlayingViewDependencies
+
+class ResponsiveApplicationViewModelRegistry(
+    entryDependencies: EntryDependencies,
+	libraryConnectionDependents: LibraryConnectionDependents,
+	libraryFilePropertiesDependents: LibraryFilePropertiesDependents,
+	nowPlayingViewDependencies: ReusableNowPlayingViewDependencies,
+	connectionSessionViewModelRegistry: ConnectionManagementViewModelDependencies,
+	listFileItemViewModelDependencies: ListFileItemViewModelDependencies,
+) :
+	ResponsiveApplicationViewModelDependencies,
+	EntryDependencies by entryDependencies,
+	LibraryConnectionDependents by libraryConnectionDependents,
+	LibraryFilePropertiesDependents by libraryFilePropertiesDependents,
+	ReusableNowPlayingViewDependencies by nowPlayingViewDependencies,
+	ConnectionManagementViewModelDependencies by connectionSessionViewModelRegistry,
+	ListFileItemViewModelDependencies by listFileItemViewModelDependencies

@@ -1,0 +1,6 @@
+package com.lasthopesoftware.bluewater.client.browsing.files.list
+
+interface ListFileItemViewModelDependencies {
+	val reusablePlaylistFileItemViewModelProvider: ReusablePlaylistFileItemViewModelProvider
+	val reusableFileItemViewModelProvider: ReusableFileItemViewModelProvider
+}

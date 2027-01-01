@@ -1,24 +1,17 @@
 package com.lasthopesoftware.bluewater.client.browsing
 
-import com.lasthopesoftware.bluewater.client.browsing.files.list.ReusableFileItemViewModelProvider
-import com.lasthopesoftware.bluewater.client.browsing.files.list.ReusablePlaylistFileItemViewModelProvider
+import com.lasthopesoftware.bluewater.client.browsing.files.list.ListFileItemViewModelDependencies
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.LibraryFilePropertiesDependencies
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.LibraryFilePropertiesDependents
 import com.lasthopesoftware.bluewater.client.connection.libraries.LibraryConnectionDependents
 import com.lasthopesoftware.bluewater.client.connection.session.ConnectionManagementViewModelDependencies
 import com.lasthopesoftware.bluewater.client.playback.nowplaying.view.viewmodels.ReusableNowPlayingViewDependencies
 
-/**
- * View Models that work best when declared with a local ViewModelOwner
- */
-interface ReusedViewModelDependencies :
+interface ResponsiveApplicationViewModelDependencies :
 	ConnectionManagementViewModelDependencies,
 	ReusableNowPlayingViewDependencies,
 	EntryDependencies,
 	LibraryConnectionDependents,
 	LibraryFilePropertiesDependents,
-	LibraryFilePropertiesDependencies
-{
-	val reusablePlaylistFileItemViewModelProvider: ReusablePlaylistFileItemViewModelProvider
-	val reusableFileItemViewModelProvider: ReusableFileItemViewModelProvider
-}
+	LibraryFilePropertiesDependencies,
+	ListFileItemViewModelDependencies

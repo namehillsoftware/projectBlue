@@ -19,12 +19,12 @@ import com.lasthopesoftware.bluewater.shared.android.ViewModelUndoStack
 import com.lasthopesoftware.bluewater.shared.android.viewmodels.buildViewModelLazily
 
 class ScopedViewModelRegistry(
-	reusedViewModelDependencies: ReusedViewModelDependencies,
+	responsiveApplicationViewModelDependencies: ResponsiveApplicationViewModelDependencies,
 	permissionsDependencies: PermissionsDependencies,
 	viewModelStoreOwner: ViewModelStoreOwner,
 ) :
 	ScopedViewModelDependencies,
-	ReusedViewModelDependencies by reusedViewModelDependencies
+	ResponsiveApplicationViewModelDependencies by responsiveApplicationViewModelDependencies
 {
 	override val itemListViewModel by viewModelStoreOwner.buildViewModelLazily {
         ItemListViewModel(
@@ -123,7 +123,7 @@ class ScopedViewModelRegistry(
 
 	override val applicationNavigation by lazy {
 		LoggingApplicationNavigation(
-			UndoStackApplicationNavigation(undoBackStackBuilder, reusedViewModelDependencies.applicationNavigation)
+			UndoStackApplicationNavigation(undoBackStackBuilder, responsiveApplicationViewModelDependencies.applicationNavigation)
 		)
 	}
 }

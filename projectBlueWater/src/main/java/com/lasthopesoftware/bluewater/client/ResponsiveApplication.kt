@@ -71,10 +71,11 @@ import com.lasthopesoftware.bluewater.android.ui.theme.Dimensions.bottomSheetEle
 import com.lasthopesoftware.bluewater.android.ui.theme.SharedColors
 import com.lasthopesoftware.bluewater.android.ui.theme.isStatusBarLight
 import com.lasthopesoftware.bluewater.client.browsing.EntryDependencies
-import com.lasthopesoftware.bluewater.client.browsing.ReusedViewModelRegistry
+import com.lasthopesoftware.bluewater.client.browsing.ResponsiveApplicationViewModelRegistry
 import com.lasthopesoftware.bluewater.client.browsing.ScopedViewModelDependencies
 import com.lasthopesoftware.bluewater.client.browsing.ScopedViewModelRegistry
 import com.lasthopesoftware.bluewater.client.browsing.files.details.FileDetailsView
+import com.lasthopesoftware.bluewater.client.browsing.files.list.ReusableFileItemViewModelRegistry
 import com.lasthopesoftware.bluewater.client.browsing.files.list.search.SearchFilesView
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.InMemoryStoredFilePropertyDependencies
 import com.lasthopesoftware.bluewater.client.browsing.files.properties.LibraryFilePropertiesDependentsRegistry
@@ -802,24 +803,12 @@ fun ResponsiveApplication(
 
 	val browserNavController = rememberNavController<BrowserLibraryDestination>(emptyList())
 	val coroutineScope = rememberCoroutineScope()
-	val destinationGraphNavigation = remember(entryDependencies, responsiveState, navController, browserNavController, coroutineScope) {
-		LoggingApplicationNavigation(
-			ResponsiveDestinationGraphNavigation(
-				entryDependencies.applicationNavigation,
-				responsiveState,
-				navController,
-				browserNavController,
-				coroutineScope,
-				entryDependencies.itemListMenuBackPressedHandler
-			)
-		)
-	}
 
-	val viewModelStoreOwner = LocalViewModelStoreOwner.current ?: return
-	val nowPlayingViewDependencies = remember(entryDependencies, activitySuppliedDependencies, viewModelStoreOwner) {
+	val entryLibraryConnectionRegistry = remember(entryDependencies) {
 		// Now Playing display connections don't need to be routed through `ConnectionStatusViewModel`
 		val libraryConnectionRegistry = LibraryConnectionRegistry(entryDependencies)
-		val retryingLibraryConnectionDependencies = RetryingLibraryConnectionRegistry(
+		// Retries are still nice, though
+		RetryingLibraryConnectionRegistry(
 			CachingLibraryConnectionRegistry(
 				entryDependencies,
 				libraryConnectionRegistry,
@@ -830,13 +819,30 @@ fun ResponsiveApplication(
 				),
 			),
 		)
+	}
+
+	val viewModelStoreOwner = LocalViewModelStoreOwner.current ?: return
+	val nowPlayingViewDependencies = remember(entryLibraryConnectionRegistry, activitySuppliedDependencies, viewModelStoreOwner) {
 		ReusableNowPlayingDependenciesRegistry(
 			entryDependencies,
 			activitySuppliedDependencies,
-			retryingLibraryConnectionDependencies,
-			retryingLibraryConnectionDependencies,
-			LibraryFilePropertiesDependentsRegistry(entryDependencies, retryingLibraryConnectionDependencies),
+			entryLibraryConnectionRegistry,
+			entryLibraryConnectionRegistry,
+			LibraryFilePropertiesDependentsRegistry(entryDependencies, entryLibraryConnectionRegistry),
 			viewModelStoreOwner,
+		)
+	}
+
+	val destinationGraphNavigation = remember(entryDependencies, responsiveState, navController, browserNavController, coroutineScope) {
+		LoggingApplicationNavigation(
+			ResponsiveDestinationGraphNavigation(
+				entryDependencies.applicationNavigation,
+				responsiveState,
+				navController,
+				browserNavController,
+				coroutineScope,
+				entryDependencies.itemListMenuBackPressedHandler
+			)
 		)
 	}
 
@@ -857,7 +863,22 @@ fun ResponsiveApplication(
 		)
 	}
 
-	val retryingLibraryConnectionDependencies = remember(routedNavigationDependencies) {
+	val listFileItemViewModelRegistry = remember {
+		ReusableFileItemViewModelRegistry(
+			routedNavigationDependencies,
+			OverriddenFilePropertiesLibraryConnectionRegistry(
+				entryLibraryConnectionRegistry,
+				RateLimitedFilePropertiesDependencies(
+					RateLimitingExecutionPolicy(1),
+					entryLibraryConnectionRegistry,
+					entryLibraryConnectionRegistry,
+				),
+			),
+			viewModelStoreOwner,
+		)
+	}
+
+	val retryingLibraryConnectionRegistry = remember(routedNavigationDependencies) {
 		val libraryConnectionRegistry = LibraryConnectionRegistry(routedNavigationDependencies)
 		RetryingLibraryConnectionRegistry(
 			CachingLibraryConnectionRegistry(
@@ -872,30 +893,14 @@ fun ResponsiveApplication(
 		)
 	}
 
-	val rateLimitedFilePropertiesDependencies = remember(retryingLibraryConnectionDependencies) {
-		OverriddenFilePropertiesLibraryConnectionRegistry(
-			retryingLibraryConnectionDependencies,
-			RateLimitedFilePropertiesDependencies(
-				RateLimitingExecutionPolicy(1),
-				retryingLibraryConnectionDependencies,
-				retryingLibraryConnectionDependencies,
-			),
-		)
-	}
-
-	val reusedViewModelDependencies = remember(routedNavigationDependencies, rateLimitedFilePropertiesDependencies, viewModelStoreOwner, nowPlayingViewDependencies) {
-		val rateLimitedLibraryConnectionDependencies = OverriddenFilePropertiesLibraryConnectionRegistry(
-			retryingLibraryConnectionDependencies,
-			rateLimitedFilePropertiesDependencies,
-		)
-
-		ReusedViewModelRegistry(
+	val reusedViewModelDependencies = remember(routedNavigationDependencies, retryingLibraryConnectionRegistry, viewModelStoreOwner, nowPlayingViewDependencies) {
+		ResponsiveApplicationViewModelRegistry(
 			routedNavigationDependencies,
-			rateLimitedLibraryConnectionDependencies,
-			LibraryFilePropertiesDependentsRegistry(routedNavigationDependencies, rateLimitedFilePropertiesDependencies),
-			viewModelStoreOwner,
+			retryingLibraryConnectionRegistry,
+			LibraryFilePropertiesDependentsRegistry(routedNavigationDependencies, retryingLibraryConnectionRegistry),
 			nowPlayingViewDependencies,
 			connectionSessionViewModels,
+			listFileItemViewModelRegistry,
 		)
 	}
 

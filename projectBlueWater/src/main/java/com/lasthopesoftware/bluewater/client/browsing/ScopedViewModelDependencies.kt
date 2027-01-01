@@ -16,7 +16,7 @@ import com.lasthopesoftware.bluewater.shared.android.UndoStack
 /**
  * View Models that work best when declared with a local ViewModelOwner
  */
-interface ScopedViewModelDependencies : ReusedViewModelDependencies {
+interface ScopedViewModelDependencies : ResponsiveApplicationViewModelDependencies {
 	val itemListViewModel: ItemListViewModel
 	val storedItemsListViewModel: StoredItemsListViewModel
 	val fileListViewModel: FileListViewModel
